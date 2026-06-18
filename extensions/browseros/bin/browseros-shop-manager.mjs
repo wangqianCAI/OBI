@@ -29,8 +29,8 @@ function usage() {
     '',
     'Commands:',
     '  setup                         Create shop-a/shop-b and write live plugin config.',
-    '  add-shop <envId>              Add or update one shop environment.',
-    '  remove-shop <envId>           Remove one shop from manager state.',
+    '  add-shop <envId>              Add or update one BrowserOS environment.',
+    '  remove-shop <envId>           Stop and delete one BrowserOS environment.',
     '  open-login <envId>            Start the shop and open its configured login page.',
     '  mark-login <envId> --status ready|expired|login-required',
     '                                Record the human login/onboarding state.',
@@ -48,15 +48,14 @@ function usage() {
     '  --browser-exe <file>          BrowserOS/Chromium executable override.',
     '  --server-command <file>       browseros_server executable override.',
     '  --resources-dir <dir>         BrowserOS resources directory override.',
-    '  --platform <id>               Platform id such as pinduoduo or tiktok.',
     '  --login-url <url>             Shop backend login URL.',
     '  --home-url <url>              Shop backend home/list URL after login.',
-    '  --delete-files                Delete the managed shop profile/download/upload files.',
+    '  --delete-files                Deprecated compatibility flag; delete always removes files.',
     '  --no-write                    Print export-config JSON without writing a file.',
     '',
     'Examples:',
     '  node scripts/browseros-shop-manager.mjs setup --json',
-    '  node scripts/browseros-shop-manager.mjs add-shop pdd-main --platform pinduoduo --login-url https://example.invalid/login --json',
+    '  node scripts/browseros-shop-manager.mjs add-shop pdd-main --login-url https://example.invalid/login --json',
     '  node scripts/browseros-shop-manager.mjs open-login pdd-main --json',
     '  node scripts/browseros-shop-manager.mjs mark-login pdd-main --status ready --json',
     '  node scripts/browseros-shop-manager.mjs start shop-a --json',
@@ -138,16 +137,11 @@ function getAddShopOptions(options) {
     browserExe: resolveMaybePath(options.browserExe),
     serverCommand: resolveMaybePath(options.serverCommand),
     resourcesDir: resolveMaybePath(options.resourcesDir),
-    name: asString(options.name),
-    platform: asString(options.platform),
     loginUrl: asString(options.loginUrl),
     homeUrl: asString(options.homeUrl),
     loggedInUrlPattern: asString(options.loggedInUrlPattern),
     loggedInTitlePattern: asString(options.loggedInTitlePattern),
     loggedInSelector: asString(options.loggedInSelector),
-    shopId: asString(options.shopId),
-    accountId: asString(options.accountId),
-    proxyId: asString(options.proxyId),
     proxy: asString(options.proxy),
     cdpPort: asNumber(options.cdpPort),
     serverPort: asNumber(options.serverPort),
@@ -181,10 +175,7 @@ function printResult(value, options) {
         continue;
       }
       const status = shop.loginState?.status ?? 'unknown';
-      const platform = shop.platform === undefined ? '' : ` platform=${shop.platform}`;
-      console.log(
-        `${shop.envId}:${platform} login=${status} next=${shop.requiredAction ?? 'none'}`,
-      );
+      console.log(`${shop.envId}: login=${status} next=${shop.requiredAction ?? 'none'}`);
     }
     return;
   }

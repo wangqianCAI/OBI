@@ -84,6 +84,7 @@ const DEFAULT_STARTUP_TIMEOUT_MS = 65_000;
 const DEFAULT_HEALTH_CHECK_INTERVAL_MS = 500;
 
 const STATE_VERSION = 1;
+const RESERVED_ENV_IDS = new Set(['browseros', 'default-browser']);
 const LOGIN_STATE_STATUSES = new Set([
   'unknown',
   'login-setup-required',
@@ -207,6 +208,14 @@ export function normalizeEnvId(value) {
   return normalized;
 }
 
+function assertMutableEnvId(envId) {
+  if (RESERVED_ENV_IDS.has(envId)) {
+    throw new TypeError(
+      `"${envId}" is reserved and cannot be used as a BrowserOS shop environment id`,
+    );
+  }
+}
+
 export function resolveStatePath(value = DEFAULT_STATE_PATH) {
   return normalizeAbsolutePath(value);
 }
@@ -268,6 +277,7 @@ export function saveManagerState(state, statePath = DEFAULT_STATE_PATH, options 
     ...coerceStateShape(state, { statePath: resolvedStatePath }),
     updatedAt: nowIso(options.now ?? new Date()),
   };
+  cleanupManagerState(nextState, options);
   writeFileSync(resolvedStatePath, `${JSON.stringify(nextState, null, 2)}\n`, 'utf8');
   return nextState;
 }
@@ -546,6 +556,7 @@ export function detectBrowserOSInstall(options = {}) {
 }
 
 function usedPorts(state) {
+  cleanupManagerState(state);
   const used = new Set();
   for (const shop of Object.values(state.shops ?? {})) {
     if (!isRecord(shop?.ports)) {
@@ -700,6 +711,8 @@ export function ensureShopDirectories(shop) {
 
 export function upsertShopEnvironment(state, envIdInput, options = {}) {
   const envId = normalizeEnvId(envIdInput);
+  assertMutableEnvId(envId);
+  cleanupManagerState(state);
   const existing = isRecord(state.shops?.[envId]) ? state.shops[envId] : undefined;
   const detected = detectBrowserOSInstall(options);
   const createdAt = existing?.createdAt ?? nowIso(options.now ?? new Date());
@@ -719,10 +732,6 @@ export function upsertShopEnvironment(state, envIdInput, options = {}) {
       !isManagedServerCommand(detectedServerCommand))
       ? existingServerCommand
       : detectedServerCommand);
-  const platformId =
-    normalizePlatform(options.platform) ??
-    normalizePlatform(existing?.platform) ??
-    normalizePlatform(envId);
   const loginUrl =
     readOptionalHttpUrl(options.loginUrl, 'loginUrl') ??
     readOptionalHttpUrl(existing?.loginUrl, 'loginUrl');
@@ -742,11 +751,7 @@ export function upsertShopEnvironment(state, envIdInput, options = {}) {
     ...existing,
     envId,
     enabled: options.enabled ?? existing?.enabled ?? true,
-    name: readOptionalString(options.name) ?? existing?.name ?? envId,
-    shopId: readOptionalString(options.shopId) ?? existing?.shopId ?? envId,
-    accountId: readOptionalString(options.accountId) ?? existing?.accountId ?? `${envId}-account`,
-    proxyId: readOptionalString(options.proxyId) ?? existing?.proxyId ?? `${envId}-proxy`,
-    platform: platformId,
+    name: envId,
     proxy: readOptionalString(options.proxy) ?? existing?.proxy,
     ...(loginUrl === undefined ? {} : { loginUrl }),
     ...(homeUrl === undefined ? {} : { homeUrl }),
@@ -881,6 +886,176 @@ export function createServerLaunch(shop) {
       VITE_BROWSEROS_SERVER_PORT: String(shop.ports.server),
     },
   };
+}
+
+function normalizeComparablePath(value) {
+  return path.resolve(String(value)).toLowerCase();
+}
+
+function getShopInstanceKeys(shop) {
+  const keys = [];
+  if (isRecord(shop?.ports)) {
+    try {
+      const ports = normalizeShopPorts(shop.ports);
+      keys.push(`ports:${ports.cdp}:${ports.server}:${ports.extension}:${ports.oauthCallback}`);
+    } catch {
+      // Corrupt legacy records are still removable by explicit envId.
+    }
+  }
+
+  const shopRoot = readOptionalString(shop?.paths?.shopRoot);
+  if (shopRoot !== undefined) {
+    keys.push(`shopRoot:${normalizeComparablePath(shopRoot)}`);
+  }
+
+  const profileDir = readOptionalString(shop?.paths?.profileDir);
+  if (profileDir !== undefined) {
+    keys.push(`profileDir:${normalizeComparablePath(profileDir)}`);
+  }
+
+  return keys;
+}
+
+function scoreCanonicalShop(envId, shop) {
+  let score = 0;
+  if (RESERVED_ENV_IDS.has(envId)) {
+    score -= 10_000;
+  }
+  if (!/^shop[._-]/u.test(envId)) {
+    score += 100;
+  }
+  if (readOptionalString(shop?.loginUrl) !== undefined || readOptionalString(shop?.homeUrl) !== undefined) {
+    score += 50;
+  }
+  if (envId.includes('-')) {
+    score += 10;
+  }
+  if (readOptionalString(shop?.name) === envId) {
+    score += 2;
+  }
+  return score - envId.length / 100;
+}
+
+function chooseCanonicalShop(entries) {
+  return [...entries].sort(
+    (left, right) =>
+      scoreCanonicalShop(right.envId, right.shop) - scoreCanonicalShop(left.envId, left.shop) ||
+      left.envId.localeCompare(right.envId),
+  )[0];
+}
+
+export function cleanupManagerState(state, options = {}) {
+  if (!isRecord(state.shops)) {
+    state.shops = {};
+    return {
+      removedEnvIds: [],
+      removedShops: [],
+    };
+  }
+
+  const removeEnvIds = new Set();
+  const entries = [];
+  for (const [stateEnvId, shop] of Object.entries(state.shops)) {
+    if (!isRecord(shop)) {
+      continue;
+    }
+    try {
+      entries.push({
+        stateEnvId,
+        envId: normalizeEnvId(shop.envId ?? stateEnvId),
+        shop,
+      });
+    } catch {
+      removeEnvIds.add(stateEnvId);
+    }
+  }
+  const keyToEntries = new Map();
+  for (const entry of entries) {
+    for (const key of getShopInstanceKeys(entry.shop)) {
+      const group = keyToEntries.get(key) ?? [];
+      group.push(entry);
+      keyToEntries.set(key, group);
+    }
+  }
+
+  for (const envId of Object.keys(state.shops)) {
+    let normalizedEnvId;
+    try {
+      normalizedEnvId = normalizeEnvId(envId);
+    } catch {
+      removeEnvIds.add(envId);
+      continue;
+    }
+
+    if (RESERVED_ENV_IDS.has(normalizedEnvId)) {
+      removeEnvIds.add(envId);
+    }
+  }
+
+  for (const group of keyToEntries.values()) {
+    const unique = new Map(group.map((entry) => [entry.envId, entry]));
+    if (unique.size <= 1) {
+      continue;
+    }
+    const canonical = chooseCanonicalShop(unique.values());
+    for (const entry of group) {
+      if (entry.envId !== canonical.envId) {
+        removeEnvIds.add(entry.stateEnvId);
+      }
+    }
+  }
+
+  const removedShops = [];
+  for (const envId of removeEnvIds) {
+    const shop = state.shops[envId];
+    if (shop !== undefined) {
+      removedShops.push(shop);
+    }
+    delete state.shops[envId];
+  }
+
+  if (removedShops.length > 0) {
+    state.updatedAt = nowIso(options.now ?? new Date());
+  }
+
+  return {
+    removedEnvIds: [...removeEnvIds],
+    removedShops,
+  };
+}
+
+function getShopAliasesByInstance(state, targetEnvId, targetShop) {
+  const targetKeys = new Set(getShopInstanceKeys(targetShop));
+  const aliases = [];
+
+  for (const [envId, shop] of Object.entries(state.shops ?? {})) {
+    if (!isRecord(shop)) {
+      continue;
+    }
+    const shopKeys = getShopInstanceKeys(shop);
+    if (
+      envId === targetEnvId ||
+      envId === targetShop.envId ||
+      shopKeys.some((key) => targetKeys.has(key))
+    ) {
+      aliases.push({ envId, shop });
+    }
+  }
+
+  return aliases;
+}
+
+function stopShopRecord(shop) {
+  const killed = {
+    server: killPid(shop.pid?.server),
+    browser: killPid(shop.pid?.browser),
+  };
+
+  shop.pid = {};
+  shop.lastStoppedAt = nowIso();
+  shop.updatedAt = nowIso();
+
+  return killed;
 }
 
 function prepareIsolatedServerCommand(shop, serverCommand) {
@@ -1096,7 +1271,9 @@ async function waitForProbe(fn, options = {}) {
 
 function getShopOrThrow(state, envIdInput) {
   const envId = normalizeEnvId(envIdInput);
-  const shop = state.shops?.[envId];
+  const shop =
+    state.shops?.[envId] ??
+    Object.values(state.shops ?? {}).find((candidate) => candidate?.envId === envId);
   if (!isRecord(shop)) {
     throw new Error(`Unknown BrowserOS shop environment "${envId}"`);
   }
@@ -1297,7 +1474,7 @@ export function updateShopLoginState(statePath, envIdInput, status, options = {}
 }
 
 export async function getShopLoginStatus(statePath = DEFAULT_STATE_PATH, envIdInput, options = {}) {
-  const state = loadManagerState(statePath);
+  const state = saveManagerState(loadManagerState(statePath), statePath, { now: options.now });
   const shops =
     envIdInput === undefined
       ? Object.values(state.shops ?? {})
@@ -1325,11 +1502,6 @@ export async function getShopLoginStatus(statePath = DEFAULT_STATE_PATH, envIdIn
         : undefined;
     statuses.push({
       envId: shop.envId,
-      name: shop.name,
-      platform: shop.platform,
-      shopId: shop.shopId,
-      accountId: shop.accountId,
-      proxyId: shop.proxyId,
       loginUrl: shop.loginUrl,
       homeUrl: shop.homeUrl,
       loginState,
@@ -1405,32 +1577,44 @@ function assertManagedShopRoot(state, shop) {
 
 export async function removeShopEnvironment(statePath, envIdInput, options = {}) {
   let state = loadManagerState(statePath);
+  const envId = normalizeEnvId(envIdInput);
   const shop = getShopOrThrow(state, envIdInput);
-  const stopped = await stopShopEnvironment(statePath, shop.envId);
-  state = loadManagerState(statePath);
-  delete state.shops[shop.envId];
-  state = saveManagerState(state, statePath, {
-    now: options.now,
-  });
+  const aliases = getShopAliasesByInstance(state, envId, shop);
+  const removedEnvIds = [];
+  const deletedPaths = [];
+  const killed = {};
 
-  let deletedPath;
-  if (options.deleteFiles === true) {
-    deletedPath = assertManagedShopRoot(state, shop);
-    rmSync(deletedPath, { recursive: true, force: true });
+  for (const alias of aliases) {
+    killed[alias.envId] = stopShopRecord(alias.shop);
+    removedEnvIds.push(alias.envId);
+    delete state.shops[alias.envId];
   }
+
+  for (const alias of aliases) {
+    const deletedPath = assertManagedShopRoot(state, alias.shop);
+    rmSync(deletedPath, { recursive: true, force: true });
+    if (!deletedPaths.includes(deletedPath)) {
+      deletedPaths.push(deletedPath);
+    }
+  }
+
+  state = saveManagerState(state, statePath, { now: options.now });
 
   return {
     statePath: resolveStatePath(statePath),
     shop,
+    removedEnvIds,
     removed: true,
-    deleteFiles: options.deleteFiles === true,
-    ...(deletedPath === undefined ? {} : { deletedPath }),
-    killed: stopped.killed,
+    cleanDelete: true,
+    deleteFiles: true,
+    ...(deletedPaths[0] === undefined ? {} : { deletedPath: deletedPaths[0] }),
+    deletedPaths,
+    killed,
   };
 }
 
 export async function getManagerStatus(statePath = DEFAULT_STATE_PATH, envIdInput, options = {}) {
-  const state = loadManagerState(statePath);
+  const state = saveManagerState(loadManagerState(statePath), statePath, { now: options.now });
   const shops =
     envIdInput === undefined
       ? Object.values(state.shops ?? {})
@@ -1440,11 +1624,6 @@ export async function getManagerStatus(statePath = DEFAULT_STATE_PATH, envIdInpu
   for (const shop of shops) {
     statuses.push({
       envId: shop.envId,
-      name: shop.name,
-      shopId: shop.shopId,
-      accountId: shop.accountId,
-      proxyId: shop.proxyId,
-      platform: shop.platform,
       loginUrl: shop.loginUrl,
       homeUrl: shop.homeUrl,
       loginState: shop.loginState,
@@ -1464,6 +1643,7 @@ export async function getManagerStatus(statePath = DEFAULT_STATE_PATH, envIdInpu
 }
 
 export function createBrowserOSPluginConfig(state, options = {}) {
+  cleanupManagerState(state, options);
   const statePath = resolveStatePath(options.statePath ?? DEFAULT_STATE_PATH);
   const nodeCommand = options.nodeCommand ?? process.execPath;
   const scriptPath = options.managerScriptPath ?? managerScriptPath;
@@ -1474,7 +1654,6 @@ export function createBrowserOSPluginConfig(state, options = {}) {
     shop.ports = normalizeShopPorts(shop.ports);
     environments[shop.envId] = {
       enabled: true,
-      displayName: shop.name,
       lifecycle: {
         serverPort: shop.ports.server,
         startCommand: nodeCommand,
@@ -1487,7 +1666,6 @@ export function createBrowserOSPluginConfig(state, options = {}) {
       downloadsDir: shop.paths.downloadsDir,
       uploadsDir: shop.paths.uploadsDir,
       ...(shop.proxy === undefined ? {} : { proxy: shop.proxy }),
-      ...(shop.platform === undefined ? {} : { platform: shop.platform }),
       ...(shop.loginUrl === undefined ? {} : { loginUrl: shop.loginUrl }),
       ...(shop.homeUrl === undefined ? {} : { homeUrl: shop.homeUrl }),
       ...(shop.loggedInUrlPattern === undefined
@@ -1498,13 +1676,9 @@ export function createBrowserOSPluginConfig(state, options = {}) {
         : { loggedInTitlePattern: shop.loggedInTitlePattern }),
       ...(shop.loggedInSelector === undefined ? {} : { loggedInSelector: shop.loggedInSelector }),
       ...(shop.loginState === undefined ? {} : { loginState: shop.loginState }),
-      shopId: shop.shopId,
-      accountId: shop.accountId,
-      proxyId: shop.proxyId,
       metadata: {
         managedBy: 'browseros-shop-manager',
         managerStatePath: statePath,
-        ...(shop.platform === undefined ? {} : { platform: shop.platform }),
         ...(shop.loginUrl === undefined ? {} : { loginUrl: shop.loginUrl }),
         ...(shop.homeUrl === undefined ? {} : { homeUrl: shop.homeUrl }),
         ...(shop.loggedInUrlPattern === undefined
@@ -1523,146 +1697,11 @@ export function createBrowserOSPluginConfig(state, options = {}) {
     };
   }
 
-  const controlledEnvironments = coalesceBrowserOSManagerPluginEnvironments(environments);
-  const defaultEnvId =
-    options.defaultEnvId !== undefined && controlledEnvironments[options.defaultEnvId] !== undefined
-      ? options.defaultEnvId
-      : Object.keys(controlledEnvironments).at(0);
-
   return {
-    ...(defaultEnvId === undefined ? {} : { defaultEnvId }),
     allowlist: [...DEFAULT_BROWSEROS_ALLOWLIST],
     timeoutMs: 65_000,
-    environments: controlledEnvironments,
+    environments,
   };
-}
-
-function readPluginEnvironmentPorts(config) {
-  const serverPort = config?.lifecycle?.serverPort;
-  if (!Number.isInteger(serverPort)) {
-    return undefined;
-  }
-
-  const metadata = isRecord(config.metadata) ? config.metadata : {};
-  return {
-    cdp: Number.isInteger(metadata.cdpPort) ? metadata.cdpPort : serverPort - 99,
-    server: serverPort,
-    extension: Number.isInteger(metadata.extensionPort) ? metadata.extensionPort : serverPort + 100,
-  };
-}
-
-function getBrowserOSManagerPluginEnvironmentInstanceKey(_envId, config) {
-  if (config?.metadata?.managedBy !== 'browseros-shop-manager') {
-    return undefined;
-  }
-
-  const ports = readPluginEnvironmentPorts(config);
-  if (ports !== undefined) {
-    return `ports:${ports.cdp}:${ports.server}:${ports.extension}`;
-  }
-
-  const shopRoot =
-    typeof config.metadata?.shopRoot === 'string' && config.metadata.shopRoot.trim().length > 0
-      ? path.resolve(config.metadata.shopRoot).toLowerCase()
-      : undefined;
-  if (shopRoot !== undefined) {
-    return `shopRoot:${shopRoot}`;
-  }
-
-  return undefined;
-}
-
-function normalizeBrowserOSAliasId(value) {
-  if (typeof value !== 'string') {
-    return undefined;
-  }
-
-  const normalized = value.trim().toLowerCase().replace(/\s+/g, '-');
-  return normalized.length === 0 ? undefined : normalized;
-}
-
-function shouldCoalesceBrowserOSManagerPluginAliases(entries) {
-  const envIds = new Set(entries.map((entry) => entry.envId));
-  if (envIds.has('browseros') || envIds.has('default-browser')) {
-    return true;
-  }
-
-  return entries.some((entry) => {
-    const displayAlias = normalizeBrowserOSAliasId(entry.config.displayName);
-    return displayAlias !== undefined && displayAlias !== entry.envId && envIds.has(displayAlias);
-  });
-}
-
-function scoreBrowserOSManagerPluginEnvironmentAlias(envId, config) {
-  let score = 0;
-  if (envId === 'browseros') {
-    score -= 1000;
-  }
-  if (envId === 'default-browser') {
-    score -= 500;
-  }
-  if (config.lifecycle?.serverPort !== undefined || config.mcpUrl !== undefined) {
-    score += 100;
-  }
-  if (config.enabled !== false) {
-    score += 20;
-  }
-  if (config.loginUrl !== undefined || config.homeUrl !== undefined) {
-    score += 10;
-  }
-  if (config.shopId === envId) {
-    score += 5;
-  }
-  if (config.displayName === envId) {
-    score += 3;
-  }
-
-  return score - envId.length / 100;
-}
-
-function coalesceBrowserOSManagerPluginEnvironments(environments) {
-  const entriesByInstance = new Map();
-  for (const [envId, config] of Object.entries(environments)) {
-    const instanceKey = getBrowserOSManagerPluginEnvironmentInstanceKey(envId, config);
-    if (instanceKey === undefined) {
-      continue;
-    }
-
-    const entries = entriesByInstance.get(instanceKey) ?? [];
-    entries.push({ envId, config });
-    entriesByInstance.set(instanceKey, entries);
-  }
-
-  const selectedEnvIds = new Set();
-  for (const entries of entriesByInstance.values()) {
-    if (entries.length <= 1 || !shouldCoalesceBrowserOSManagerPluginAliases(entries)) {
-      continue;
-    }
-
-    const selected = entries
-      .map((entry) => ({
-        ...entry,
-        score: scoreBrowserOSManagerPluginEnvironmentAlias(entry.envId, entry.config),
-      }))
-      .sort((left, right) => right.score - left.score || left.envId.localeCompare(right.envId))[0];
-    if (selected !== undefined) {
-      selectedEnvIds.add(selected.envId);
-    }
-  }
-
-  return Object.fromEntries(
-    Object.entries(environments).filter(([envId, config]) => {
-      const instanceKey = getBrowserOSManagerPluginEnvironmentInstanceKey(envId, config);
-      const entries = instanceKey === undefined ? undefined : entriesByInstance.get(instanceKey);
-      return (
-        instanceKey === undefined ||
-        entries === undefined ||
-        entries.length <= 1 ||
-        !shouldCoalesceBrowserOSManagerPluginAliases(entries) ||
-        selectedEnvIds.has(envId)
-      );
-    }),
-  );
 }
 
 export function createOpenClawConfigPatch(existingConfig, pluginConfig) {
@@ -1722,10 +1761,6 @@ export function setupDefaultShops(statePath = DEFAULT_STATE_PATH, options = {}) 
     shops.push(
       upsertShopEnvironment(state, shopId, {
         ...options,
-        name: options.name,
-        shopId,
-        accountId: `${shopId}-account`,
-        proxyId: `${shopId}-proxy`,
       }),
     );
   }

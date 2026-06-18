@@ -254,7 +254,6 @@ type ShopConfirmationRecord = {
   confirmationId: string;
   confirmedAt: string;
   toolCallId: string;
-  displayName?: string;
 };
 
 type RouteGraphAssistState = {
@@ -277,14 +276,6 @@ type BrowserOSWorkflowState = {
   routeGraphAssist: RouteGraphAssistState;
   confirmedEnvironments: Map<string, ShopConfirmationRecord>;
   fallbackGuard?: BrowserOSFallbackGuard;
-  displayNameOverrides: Map<string, string>;
-  renameAudit: Array<{
-    envId: string;
-    previousDisplayName: string;
-    displayName: string;
-    toolCallId: string;
-    timestamp: string;
-  }>;
 };
 
 type BrowserOSSessionWorkflowState = BrowserOSWorkflowState & {
@@ -315,12 +306,10 @@ type BrowserOSLocalEnvironmentPorts = {
 
 type BrowserOSEnvironmentAddParams = {
   envId: string;
-  displayName: string;
   config: BrowserOSOpenClawEnvironmentConfig;
   ports: BrowserOSLocalEnvironmentPorts;
   enabled: boolean;
   upgradedExistingLocalEnvironment: boolean;
-  identity?: BrowserOSOpenClawEnvironmentIdentity;
   loginUrl?: string;
   homeUrl?: string;
   proxy?: string;
@@ -393,6 +382,8 @@ type BrowserOSManagerRemoveShopResult =
       ok: true;
       template: BrowserOSManagerLifecycleTemplate;
       deletedPath?: string;
+      deletedPaths?: string[];
+      removedEnvIds?: string[];
       payload: Record<string, unknown>;
     }
   | {
@@ -566,14 +557,6 @@ type ToolExecutionContext = {
   routeGraphAssist: RouteGraphAssistState;
   confirmedEnvironments: Map<string, ShopConfirmationRecord>;
   fallbackGuard?: BrowserOSFallbackGuard;
-  displayNameOverrides: Map<string, string>;
-  renameAudit: Array<{
-    envId: string;
-    previousDisplayName: string;
-    displayName: string;
-    toolCallId: string;
-    timestamp: string;
-  }>;
 };
 
 type ToolContentItem =
@@ -813,32 +796,21 @@ function readRepairableLocalEnvironmentState(
   options: BrowserOSOpenClawToolOptions,
 ): BrowserOSLocalEnvironmentState {
   const state = readLocalEnvironmentState(options);
-  let repaired = false;
-  const now = options.now?.().toISOString() ?? new Date().toISOString();
+  const hadLegacyEntries = Object.keys(state.environments).length > 0;
 
-  for (const [envId, record] of Object.entries(state.environments)) {
+  for (const record of Object.values(state.environments)) {
     if (!localEnvironmentNeedsManagerRepair(record)) {
       continue;
     }
 
-    const repair = repairLocalEnvironmentManagerLifecycle(options, record);
-    if (repair === undefined) {
-      continue;
-    }
-
-    state.environments[envId] = {
-      ...record,
-      config: repair.config,
-      updatedAt: now,
-    };
-    repaired = true;
+    repairLocalEnvironmentManagerLifecycle(options, record);
   }
 
-  if (repaired) {
-    writeLocalEnvironmentState(options, state);
+  if (hadLegacyEntries) {
+    writeLocalEnvironmentState(options, createEmptyLocalEnvironmentState());
   }
 
-  return state;
+  return createEmptyLocalEnvironmentState();
 }
 
 function mergeBrowserOSPluginConfig(
@@ -885,10 +857,10 @@ function mergeBrowserOSPluginConfig(
         }).at(0)
       : base.defaultEnvId;
   const { defaultEnvId: _defaultEnvId, environments: _environments, ...restBase } = base;
-  const environments = coalesceBrowserOSManagerEnvironmentAliases({
+  const environments = {
     ...baseEnvironments,
     ...persistedEnvironments,
-  });
+  };
   const firstEnvId = Object.keys(environments).at(0);
   const defaultEnvId =
     requestedDefaultEnvId !== undefined && environments[requestedDefaultEnvId] !== undefined
@@ -900,138 +872,6 @@ function mergeBrowserOSPluginConfig(
     ...(defaultEnvId === undefined ? {} : { defaultEnvId }),
     environments,
   };
-}
-
-function getBrowserOSManagerEnvironmentInstanceKey(
-  _envId: string,
-  config: BrowserOSOpenClawEnvironmentConfig,
-): string | undefined {
-  if (!isBrowserOSShopManagerEnvironment(config)) {
-    return undefined;
-  }
-
-  const ports = readEnvironmentPorts(config);
-  if (ports !== undefined) {
-    return `ports:${ports.cdp}:${ports.server}:${ports.extension}`;
-  }
-
-  const shopRoot =
-    typeof config.metadata?.shopRoot === 'string' && config.metadata.shopRoot.trim().length > 0
-      ? config.metadata.shopRoot
-      : undefined;
-  if (shopRoot !== undefined) {
-    return `shopRoot:${normalizeComparablePath(shopRoot)}`;
-  }
-
-  const mcpUrl = deriveBrowserOSMcpUrl(config);
-  return mcpUrl === undefined ? undefined : `mcpUrl:${mcpUrl}`;
-}
-
-function scoreBrowserOSManagerEnvironmentAlias(
-  envId: string,
-  config: BrowserOSOpenClawEnvironmentConfig,
-): number {
-  let score = 0;
-  if (envId === DEFAULT_BROWSEROS_OPENCLAW_ENV_ID) {
-    score -= 1_000;
-  }
-  if (envId === 'default-browser') {
-    score -= 500;
-  }
-  if (deriveBrowserOSMcpUrl(config) !== undefined) {
-    score += 100;
-  }
-  if (config.enabled !== false) {
-    score += 20;
-  }
-  if (config.loginUrl !== undefined || config.homeUrl !== undefined) {
-    score += 10;
-  }
-  if (config.shopId === envId) {
-    score += 5;
-  }
-  if (config.displayName === envId) {
-    score += 3;
-  }
-
-  return score - envId.length / 100;
-}
-
-function coalesceBrowserOSManagerEnvironmentAliases(
-  environments: Record<string, BrowserOSOpenClawEnvironmentConfig>,
-): Record<string, BrowserOSOpenClawEnvironmentConfig> {
-  const entriesByInstance = new Map<
-    string,
-    Array<{ envId: string; config: BrowserOSOpenClawEnvironmentConfig }>
-  >();
-
-  for (const [envId, config] of Object.entries(environments)) {
-    const instanceKey = getBrowserOSManagerEnvironmentInstanceKey(envId, config);
-    if (instanceKey === undefined) {
-      continue;
-    }
-
-    const entries = entriesByInstance.get(instanceKey) ?? [];
-    entries.push({ envId, config });
-    entriesByInstance.set(instanceKey, entries);
-  }
-
-  const selectedEnvIds = new Set<string>();
-  for (const entries of entriesByInstance.values()) {
-    if (entries.length <= 1 || !shouldCoalesceBrowserOSManagerAliases(entries)) {
-      continue;
-    }
-
-    const selected = entries
-      .map((entry) => ({
-        ...entry,
-        score: scoreBrowserOSManagerEnvironmentAlias(entry.envId, entry.config),
-      }))
-      .sort((left, right) => right.score - left.score || left.envId.localeCompare(right.envId))[0];
-    if (selected !== undefined) {
-      selectedEnvIds.add(selected.envId);
-    }
-  }
-
-  return Object.fromEntries(
-    Object.entries(environments).filter(([envId, config]) => {
-      const instanceKey = getBrowserOSManagerEnvironmentInstanceKey(envId, config);
-      const entries = instanceKey === undefined ? undefined : entriesByInstance.get(instanceKey);
-      return (
-        instanceKey === undefined ||
-        entries === undefined ||
-        entries.length <= 1 ||
-        !shouldCoalesceBrowserOSManagerAliases(entries) ||
-        selectedEnvIds.has(envId)
-      );
-    }),
-  );
-}
-
-function normalizeBrowserOSAliasId(value: string | undefined): string | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  const normalized = value.trim().toLowerCase().replace(/\s+/g, '-');
-  return normalized.length === 0 ? undefined : normalized;
-}
-
-function shouldCoalesceBrowserOSManagerAliases(
-  entries: Array<{ envId: string; config: BrowserOSOpenClawEnvironmentConfig }>,
-): boolean {
-  const envIds = new Set(entries.map((entry) => entry.envId));
-  if (
-    envIds.has(DEFAULT_BROWSEROS_OPENCLAW_ENV_ID) ||
-    envIds.has('default-browser')
-  ) {
-    return true;
-  }
-
-  return entries.some((entry) => {
-    const displayAlias = normalizeBrowserOSAliasId(entry.config.displayName);
-    return displayAlias !== undefined && displayAlias !== entry.envId && envIds.has(displayAlias);
-  });
 }
 
 function normalizeComparablePath(value: string): string {
@@ -1269,10 +1109,8 @@ function createBrowserOSLocalEnvironmentConfig(params: {
   options: BrowserOSOpenClawToolOptions;
   baseConfig: BrowserOSOpenClawPluginConfig;
   envId: string;
-  displayName: string;
   ports: BrowserOSLocalEnvironmentPorts;
   enabled: boolean;
-  identity?: BrowserOSOpenClawEnvironmentIdentity;
   loginUrl?: string;
   homeUrl?: string;
   proxy?: string;
@@ -1311,11 +1149,6 @@ function createBrowserOSLocalEnvironmentConfig(params: {
 
   return {
     enabled: params.enabled,
-    displayName: params.displayName,
-    shopId: params.identity?.shopId ?? params.envId,
-    accountId: params.identity?.accountId ?? `${params.envId}-account`,
-    proxyId: params.identity?.proxyId ?? `${params.envId}-proxy`,
-    platform: params.identity?.platform ?? params.envId,
     profileDir: path.join(shopRoot, 'profile'),
     downloadsDir: path.join(shopRoot, 'downloads'),
     uploadsDir: path.join(shopRoot, 'uploads'),
@@ -1461,12 +1294,10 @@ function createEnvironmentAddParamsFromLocalRecord(
 
   return {
     envId: record.envId,
-    displayName: readNonEmptyString(record.config.displayName) ?? record.envId,
     config: record.config,
     ports,
     enabled: record.config.enabled ?? true,
     upgradedExistingLocalEnvironment: true,
-    identity: getEnvironmentIdentity(record.config),
     ...(record.config.loginUrl === undefined ? {} : { loginUrl: record.config.loginUrl }),
     ...(record.config.homeUrl === undefined ? {} : { homeUrl: record.config.homeUrl }),
     ...(record.config.proxy === undefined ? {} : { proxy: record.config.proxy }),
@@ -1586,22 +1417,8 @@ function createBrowserOSManagerAddShopArgs(
     String(addParams.ports.server),
     '--extension-port',
     String(addParams.ports.extension),
-    '--name',
-    addParams.displayName,
   ];
 
-  appendOptionalCliArg(
-    args,
-    '--platform',
-    addParams.identity?.platform ?? addParams.config.platform,
-  );
-  appendOptionalCliArg(args, '--shop-id', addParams.identity?.shopId ?? addParams.config.shopId);
-  appendOptionalCliArg(
-    args,
-    '--account-id',
-    addParams.identity?.accountId ?? addParams.config.accountId,
-  );
-  appendOptionalCliArg(args, '--proxy-id', addParams.identity?.proxyId ?? addParams.config.proxyId);
   appendOptionalCliArg(args, '--login-url', addParams.loginUrl ?? addParams.config.loginUrl);
   appendOptionalCliArg(args, '--home-url', addParams.homeUrl ?? addParams.config.homeUrl);
   appendOptionalCliArg(args, '--proxy', addParams.proxy ?? addParams.config.proxy);
@@ -1627,9 +1444,7 @@ function createBrowserOSManagerRemoveShopArgs(
     '--json',
   ];
 
-  if (deleteFiles) {
-    args.push('--delete-files');
-  }
+  args.push('--delete-files');
 
   return args;
 }
@@ -1637,10 +1452,147 @@ function createBrowserOSManagerRemoveShopArgs(
 function readBrowserOSManagerState(statePath: string): Record<string, unknown> | undefined {
   try {
     const value = JSON.parse(readFileSync(statePath, 'utf8')) as unknown;
-    return isRecord(value) ? value : undefined;
+    if (!isRecord(value)) {
+      return undefined;
+    }
+
+    const cleaned = cleanupBrowserOSManagerState(value);
+    if (cleaned.changed) {
+      writeFileSync(statePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+    }
+
+    return value;
   } catch {
     return undefined;
   }
+}
+
+const BROWSEROS_RESERVED_MANAGER_ENV_IDS = new Set([
+  DEFAULT_BROWSEROS_OPENCLAW_ENV_ID,
+  'default-browser',
+]);
+
+function getBrowserOSManagerShopInstanceKeys(shop: Record<string, unknown>): string[] {
+  const keys: string[] = [];
+  const ports = normalizeBrowserOSManagerShopPorts(shop);
+  if (ports !== undefined) {
+    const metadata = isRecord(shop.metadata) ? shop.metadata : {};
+    const oauthCallback = readPortLike(
+      isRecord(shop.ports) ? shop.ports.oauthCallback : metadata.oauthCallbackPort,
+    );
+    keys.push(
+      `ports:${ports.cdp}:${ports.server}:${ports.extension}:${
+        oauthCallback === undefined ? '' : oauthCallback
+      }`,
+    );
+  }
+
+  const paths = isRecord(shop.paths) ? shop.paths : {};
+  const shopRoot = readNonEmptyString(paths.shopRoot);
+  if (shopRoot !== undefined) {
+    keys.push(`shopRoot:${normalizeComparablePath(shopRoot)}`);
+  }
+
+  const profileDir = readNonEmptyString(paths.profileDir);
+  if (profileDir !== undefined) {
+    keys.push(`profileDir:${normalizeComparablePath(profileDir)}`);
+  }
+
+  return keys;
+}
+
+function scoreBrowserOSManagerStateShop(envId: string, shop: Record<string, unknown>): number {
+  let score = 0;
+  if (BROWSEROS_RESERVED_MANAGER_ENV_IDS.has(envId)) {
+    score -= 10_000;
+  }
+  if (!/^shop[._-]/u.test(envId)) {
+    score += 100;
+  }
+  if (readNonEmptyString(shop.loginUrl) !== undefined || readNonEmptyString(shop.homeUrl) !== undefined) {
+    score += 50;
+  }
+  if (envId.includes('-')) {
+    score += 10;
+  }
+  if (readNonEmptyString(shop.name) === envId) {
+    score += 2;
+  }
+
+  return score - envId.length / 100;
+}
+
+function cleanupBrowserOSManagerState(state: Record<string, unknown>): { changed: boolean } {
+  if (!isRecord(state.shops)) {
+    state.shops = {};
+    return { changed: true };
+  }
+
+  const shops = state.shops as Record<string, unknown>;
+  const entries: Array<{ stateEnvId: string; envId: string; shop: Record<string, unknown> }> = [];
+  const removeEnvIds = new Set<string>();
+  for (const [stateEnvId, rawShop] of Object.entries(shops)) {
+    if (!isRecord(rawShop)) {
+      removeEnvIds.add(stateEnvId);
+      continue;
+    }
+
+    const envId = normalizeEnvId(readNonEmptyString(rawShop.envId) ?? stateEnvId);
+    if (envId === undefined || isParamFailure(envId)) {
+      removeEnvIds.add(stateEnvId);
+      continue;
+    }
+
+    entries.push({ stateEnvId, envId, shop: rawShop });
+    if (BROWSEROS_RESERVED_MANAGER_ENV_IDS.has(envId)) {
+      removeEnvIds.add(stateEnvId);
+    }
+  }
+
+  const keyToEntries = new Map<
+    string,
+    Array<{ stateEnvId: string; envId: string; shop: Record<string, unknown> }>
+  >();
+  for (const entry of entries) {
+    for (const key of getBrowserOSManagerShopInstanceKeys(entry.shop)) {
+      const group = keyToEntries.get(key) ?? [];
+      group.push(entry);
+      keyToEntries.set(key, group);
+    }
+  }
+
+  for (const group of keyToEntries.values()) {
+    const uniqueByEnvId = new Map(group.map((entry) => [entry.envId, entry]));
+    if (uniqueByEnvId.size <= 1) {
+      continue;
+    }
+
+    const canonical = [...uniqueByEnvId.values()].sort(
+      (left, right) =>
+        scoreBrowserOSManagerStateShop(right.envId, right.shop) -
+          scoreBrowserOSManagerStateShop(left.envId, left.shop) ||
+        left.envId.localeCompare(right.envId),
+    )[0];
+    if (canonical === undefined) {
+      continue;
+    }
+
+    for (const entry of group) {
+      if (entry.envId !== canonical.envId) {
+        removeEnvIds.add(entry.stateEnvId);
+      }
+    }
+  }
+
+  for (const envId of removeEnvIds) {
+    delete shops[envId];
+  }
+
+  if (removeEnvIds.size > 0) {
+    state.updatedAt = new Date().toISOString();
+  }
+
+  return { changed: removeEnvIds.size > 0 };
 }
 
 function normalizeBrowserOSManagerShopPorts(
@@ -1710,36 +1662,26 @@ function createBrowserOSManagerConfigFromState(
     const shopRoot =
       readNonEmptyString(paths.shopRoot) ??
       (profileDir === undefined ? undefined : path.dirname(profileDir));
-    const displayName = readNonEmptyString(rawShop.name) ?? envId;
-    const platform = readNonEmptyString(rawShop.platform);
     const loginUrl = readNonEmptyString(rawShop.loginUrl);
     const homeUrl = readNonEmptyString(rawShop.homeUrl);
     const loggedInUrlPattern = readNonEmptyString(rawShop.loggedInUrlPattern);
     const loggedInTitlePattern = readNonEmptyString(rawShop.loggedInTitlePattern);
     const loggedInSelector = readNonEmptyString(rawShop.loggedInSelector);
     const loginState = isRecord(rawShop.loginState) ? rawShop.loginState : undefined;
-    const shopId = readNonEmptyString(rawShop.shopId) ?? envId;
-    const accountId = readNonEmptyString(rawShop.accountId);
-    const proxyId = readNonEmptyString(rawShop.proxyId);
     const proxy = readNonEmptyString(rawShop.proxy);
 
     environments[envId] = {
       enabled: true,
-      displayName,
       ...(profileDir === undefined ? {} : { profileDir }),
       ...(downloadsDir === undefined ? {} : { downloadsDir }),
       ...(uploadsDir === undefined ? {} : { uploadsDir }),
       ...(proxy === undefined ? {} : { proxy }),
-      ...(platform === undefined ? {} : { platform }),
       ...(loginUrl === undefined ? {} : { loginUrl }),
       ...(homeUrl === undefined ? {} : { homeUrl }),
       ...(loggedInUrlPattern === undefined ? {} : { loggedInUrlPattern }),
       ...(loggedInTitlePattern === undefined ? {} : { loggedInTitlePattern }),
       ...(loggedInSelector === undefined ? {} : { loggedInSelector }),
       ...(loginState === undefined ? {} : { loginState }),
-      shopId,
-      ...(accountId === undefined ? {} : { accountId }),
-      ...(proxyId === undefined ? {} : { proxyId }),
       lifecycle: {
         ...(template.lifecycle.protocol === undefined ? {} : { protocol: template.lifecycle.protocol }),
         ...(template.lifecycle.host === undefined ? {} : { host: template.lifecycle.host }),
@@ -1767,7 +1709,6 @@ function createBrowserOSManagerConfigFromState(
         managerStatePath: template.statePath,
         managerTemplateEnvId: template.sourceEnvId,
         ...(shopRoot === undefined ? {} : { shopRoot }),
-        ...(platform === undefined ? {} : { platform }),
         ...(loginUrl === undefined ? {} : { loginUrl }),
         ...(homeUrl === undefined ? {} : { homeUrl }),
         ...(loggedInUrlPattern === undefined ? {} : { loggedInUrlPattern }),
@@ -1782,11 +1723,8 @@ function createBrowserOSManagerConfigFromState(
   }
 
   return {
-    ...(Object.keys(environments).at(0) === undefined
-      ? {}
-      : { defaultEnvId: Object.keys(environments)[0] }),
     timeoutMs: 65_000,
-    environments: coalesceBrowserOSManagerEnvironmentAliases(environments),
+    environments,
   };
 }
 
@@ -1954,6 +1892,12 @@ function removeBrowserOSManagerShop(params: {
     ...(readNonEmptyString(payload.deletedPath) === undefined
       ? {}
       : { deletedPath: readNonEmptyString(payload.deletedPath) as string }),
+    ...(Array.isArray(payload.deletedPaths)
+      ? { deletedPaths: payload.deletedPaths.filter((item): item is string => typeof item === 'string') }
+      : {}),
+    ...(Array.isArray(payload.removedEnvIds)
+      ? { removedEnvIds: payload.removedEnvIds.filter((item): item is string => typeof item === 'string') }
+      : {}),
     payload,
   };
 }
@@ -1981,19 +1925,21 @@ function mergeBrowserOSManagerConfig(
       },
     ]),
   );
-  const environments = coalesceBrowserOSManagerEnvironmentAliases({
-    ...(base.environments ?? {}),
+  const environments = {
+    ...Object.fromEntries(
+      Object.entries(base.environments ?? {}).filter(
+        ([envId, environmentConfig]) =>
+          !(
+            isBrowserOSShopManagerEnvironment(environmentConfig) &&
+            BROWSEROS_RESERVED_MANAGER_ENV_IDS.has(envId)
+          ),
+      ),
+    ),
     ...managerEnvironments,
-  });
-  const requestedDefaultEnvId = base.defaultEnvId ?? managerConfig.defaultEnvId;
-  const defaultEnvId =
-    requestedDefaultEnvId !== undefined && environments[requestedDefaultEnvId] !== undefined
-      ? requestedDefaultEnvId
-      : Object.keys(environments).at(0);
+  };
 
   return {
     ...base,
-    ...(defaultEnvId === undefined ? {} : { defaultEnvId }),
     environments,
   };
 }
@@ -2029,10 +1975,6 @@ function createBrowserOSManagerBackedEnvironmentConfig(params: {
   const loginState = isRecord(params.shop.loginState)
     ? { ...params.shop.loginState }
     : fallbackConfig.loginState;
-  const shopId = readNonEmptyString(params.shop.shopId) ?? fallbackConfig.shopId;
-  const accountId = readNonEmptyString(params.shop.accountId) ?? fallbackConfig.accountId;
-  const proxyId = readNonEmptyString(params.shop.proxyId) ?? fallbackConfig.proxyId;
-  const platform = readNonEmptyString(params.shop.platform) ?? fallbackConfig.platform;
   const loginUrl = readNonEmptyString(params.shop.loginUrl) ?? fallbackConfig.loginUrl;
   const homeUrl = readNonEmptyString(params.shop.homeUrl) ?? fallbackConfig.homeUrl;
   const proxy = readNonEmptyString(params.shop.proxy) ?? fallbackConfig.proxy;
@@ -2042,10 +1984,6 @@ function createBrowserOSManagerBackedEnvironmentConfig(params: {
     ...(profileDir === undefined ? {} : { profileDir }),
     ...(downloadsDir === undefined ? {} : { downloadsDir }),
     ...(uploadsDir === undefined ? {} : { uploadsDir }),
-    ...(shopId === undefined ? {} : { shopId }),
-    ...(accountId === undefined ? {} : { accountId }),
-    ...(proxyId === undefined ? {} : { proxyId }),
-    ...(platform === undefined ? {} : { platform }),
     ...(loginUrl === undefined ? {} : { loginUrl }),
     ...(homeUrl === undefined ? {} : { homeUrl }),
     ...(proxy === undefined ? {} : { proxy }),
@@ -5650,8 +5588,6 @@ function createBrowserOSWorkflowState(): BrowserOSWorkflowState {
     pageGraphActivePages: new Map(),
     routeGraphAssist: createRouteGraphAssistState(),
     confirmedEnvironments: new Map(),
-    displayNameOverrides: new Map(),
-    renameAudit: [],
   };
 }
 
@@ -5726,8 +5662,6 @@ function createToolExecutionContext(options: BrowserOSOpenClawToolOptions): Tool
     ...(workflow.state.fallbackGuard === undefined
       ? {}
       : { fallbackGuard: workflow.state.fallbackGuard }),
-    displayNameOverrides: workflow.state.displayNameOverrides,
-    renameAudit: workflow.state.renameAudit,
   };
 }
 
@@ -8948,7 +8882,7 @@ function createBrowserOSGatewayDiscoveryResult(
       {
         action: 'environment',
         description:
-          'List controlled shops, confirm one exact envId after user approval, rename one shop displayName, add one local shop environment with auto-allocated ports, disable a local shop, or delete a local shop record.',
+          'List BrowserOS environments, confirm one exact envId after user approval, add one manager-backed environment, disable an environment, or clean-delete an environment.',
       },
       {
         action: 'routeGraph',
@@ -8999,37 +8933,16 @@ function createBrowserOSGatewayDiscoveryResult(
   });
 }
 
-type ControlledEnvironmentSummary = BrowserOSOpenClawEnvironmentIdentity & {
+type ControlledEnvironmentSummary = {
   envId: string;
-  displayName: string;
   enabled: boolean;
   status: string;
   configPath: string;
   mcpUrl?: string;
+  ports?: BrowserOSLocalEnvironmentPorts;
+  paths?: Record<string, string>;
   loginState?: unknown;
 };
-
-function getEnvironmentDisplayName(
-  executionContext: ToolExecutionContext,
-  envId: string,
-  config: BrowserOSOpenClawEnvironmentConfig,
-): string {
-  const override = executionContext.displayNameOverrides.get(envId);
-  if (override !== undefined) {
-    return override;
-  }
-
-  if (typeof config.displayName === 'string' && config.displayName.trim().length > 0) {
-    return config.displayName.trim();
-  }
-
-  const metadataDisplayName = config.metadata?.displayName;
-  if (typeof metadataDisplayName === 'string' && metadataDisplayName.trim().length > 0) {
-    return metadataDisplayName.trim();
-  }
-
-  return envId;
-}
 
 function getControlledEnvironmentSummaries(
   executionContext: ToolExecutionContext,
@@ -9037,7 +8950,7 @@ function getControlledEnvironmentSummaries(
 ): ControlledEnvironmentSummary[] {
   const envIds =
     config.environments === undefined || Object.keys(config.environments).length === 0
-      ? [config.defaultEnvId ?? DEFAULT_BROWSEROS_OPENCLAW_ENV_ID]
+      ? []
       : Object.keys(config.environments);
 
   return envIds.flatMap((envId) => {
@@ -9047,10 +8960,21 @@ function getControlledEnvironmentSummaries(
     }
 
     const mcpUrl = deriveBrowserOSMcpUrl(resolved.config);
+    const ports = readEnvironmentPorts(resolved.config);
+    const paths: Record<string, string> = {};
+    for (const [key, value] of Object.entries({
+      profileDir: resolved.config.profileDir,
+      downloadsDir: resolved.config.downloadsDir,
+      uploadsDir: resolved.config.uploadsDir,
+      shopRoot: readNonEmptyString(resolved.config.metadata?.shopRoot),
+    })) {
+      if (typeof value === 'string') {
+        paths[key] = value;
+      }
+    }
     return [
       {
         envId: resolved.envId,
-        displayName: getEnvironmentDisplayName(executionContext, resolved.envId, resolved.config),
         enabled: resolved.config.enabled !== false,
         status:
           resolved.config.enabled === false
@@ -9059,8 +8983,9 @@ function getControlledEnvironmentSummaries(
               ? 'missing-endpoint'
               : 'configured',
         configPath: resolved.configPath,
-        ...getEnvironmentIdentity(resolved.config),
         ...(mcpUrl === undefined ? {} : { mcpUrl: summarizeMcpUrl(mcpUrl) }),
+        ...(ports === undefined ? {} : { ports }),
+        ...(Object.keys(paths).length === 0 ? {} : { paths }),
         ...(resolved.config.loginState === undefined
           ? {}
           : { loginState: resolved.config.loginState }),
@@ -9077,14 +9002,12 @@ function rememberShopConfirmation(params: {
   executionContext: ToolExecutionContext;
   envId: string;
   toolCallId: string;
-  displayName?: string;
 }): ShopConfirmationRecord {
   const record: ShopConfirmationRecord = {
     envId: params.envId,
     confirmationId: createShopConfirmationId(params.envId),
     confirmedAt: params.executionContext.now().toISOString(),
     toolCallId: params.toolCallId,
-    ...(params.displayName === undefined ? {} : { displayName: params.displayName }),
   };
 
   params.executionContext.confirmedEnvironments.set(params.envId, record);
@@ -9112,7 +9035,7 @@ function createEnvironmentListPayload(
     prompt:
       requestedShop === undefined
         ? 'Ask the user to choose one controlled shop from this list before operating.'
-        : `Ask the user to confirm whether the target shop is "${requestedShop.displayName}" (${requestedShop.envId}) before operating.`,
+        : `Ask the user to confirm whether the target environment id is "${requestedShop.envId}" before operating.`,
     controlledShops,
     next: {
       afterUserConfirms: {
@@ -9127,7 +9050,7 @@ function createEnvironmentListPayload(
 function readEnvironmentMode(
   rawParams: Record<string, unknown>,
   args: Record<string, unknown>,
-): 'list' | 'confirm' | 'rename' | 'add' | 'disable' | 'delete' | undefined {
+): 'list' | 'confirm' | 'add' | 'delete' | undefined {
   const mode = readGatewayString(rawParams, args, 'mode');
   if (mode === undefined) {
     return 'list';
@@ -9135,9 +9058,7 @@ function readEnvironmentMode(
 
   return mode === 'list' ||
     mode === 'confirm' ||
-    mode === 'rename' ||
     mode === 'add' ||
-    mode === 'disable' ||
     mode === 'delete'
     ? mode
     : undefined;
@@ -9499,31 +9420,17 @@ function normalizeEnvironmentAddParams(
       toolName: BROWSEROS_OPENCLAW_TOOL_NAME,
     };
   }
-  if (envId === DEFAULT_BROWSEROS_OPENCLAW_ENV_ID) {
+  if (BROWSEROS_RESERVED_MANAGER_ENV_IDS.has(envId)) {
     return {
       ok: false,
       error:
-        'browseros environment add cannot use the reserved default BrowserOS envId "browseros"; choose a unique controlled shop envId',
+        `browseros environment add cannot use reserved BrowserOS envId "${envId}"; choose a unique controlled shop envId`,
       toolName: BROWSEROS_OPENCLAW_TOOL_NAME,
       envId,
     };
   }
 
-  const selectorParams = createGatewaySelectorParams(rawParams);
-  if (isParamFailure(selectorParams)) {
-    return selectorParams;
-  }
-
-  const identity = normalizeIdentityParams(selectorParams, BROWSEROS_OPENCLAW_TOOL_NAME);
-  if (isParamFailure(identity)) {
-    return identity;
-  }
-
   const existingConfig = existingLocalRecord?.config;
-  const displayName =
-    readGatewayString(rawParams, args, 'displayName') ??
-    readNonEmptyString(existingConfig?.displayName) ??
-    envId;
   const serverPort = readOptionalPortParam(
     rawParams.serverPort ?? args.serverPort,
     'serverPort',
@@ -9585,11 +9492,6 @@ function normalizeEnvironmentAddParams(
     };
   }
 
-  const mergedIdentity: BrowserOSOpenClawEnvironmentIdentity = {
-    ...getEnvironmentIdentity(existingConfig ?? {}),
-    ...(identity ?? {}),
-  };
-  const effectiveIdentity = Object.keys(mergedIdentity).length === 0 ? undefined : mergedIdentity;
   const effectiveLoginUrl = loginUrl ?? existingConfig?.loginUrl;
   const effectiveHomeUrl = homeUrl ?? existingConfig?.homeUrl;
   const effectiveProxy = proxy ?? existingConfig?.proxy;
@@ -9597,11 +9499,9 @@ function normalizeEnvironmentAddParams(
 
   return {
     envId,
-    displayName,
     ports: allocatedPorts,
     enabled: effectiveEnabled,
     upgradedExistingLocalEnvironment: existingLocalRecord !== undefined,
-    ...(effectiveIdentity === undefined ? {} : { identity: effectiveIdentity }),
     ...(effectiveLoginUrl === undefined ? {} : { loginUrl: effectiveLoginUrl }),
     ...(effectiveHomeUrl === undefined ? {} : { homeUrl: effectiveHomeUrl }),
     ...(effectiveProxy === undefined ? {} : { proxy: effectiveProxy }),
@@ -9612,10 +9512,8 @@ function normalizeEnvironmentAddParams(
         ...existingLocalRecord?.config,
       },
       envId,
-      displayName,
       ports: allocatedPorts,
       enabled: effectiveEnabled,
-      ...(effectiveIdentity === undefined ? {} : { identity: effectiveIdentity }),
       ...(effectiveLoginUrl === undefined ? {} : { loginUrl: effectiveLoginUrl }),
       ...(effectiveHomeUrl === undefined ? {} : { homeUrl: effectiveHomeUrl }),
       ...(effectiveProxy === undefined ? {} : { proxy: effectiveProxy }),
@@ -9719,8 +9617,10 @@ function executeBrowserOSEnvironmentAddTool(
     });
   }
   let statePath = resolveBrowserOSLocalEnvironmentStatePath(executionContext.options);
-  if (managerBacked === undefined || hadExistingLocalRecord) {
+  if (managerBacked === undefined) {
     statePath = writeLocalEnvironmentState(executionContext.options, state);
+  } else if (typeof managerBacked.manager.statePath === 'string') {
+    statePath = managerBacked.manager.statePath;
   }
   const mergedConfig = mergeBrowserOSPluginConfig(mergedStaticConfig, state);
   const environment = getControlledEnvironmentSummaries(executionContext, mergedConfig).find(
@@ -9762,7 +9662,6 @@ function executeBrowserOSEnvironmentAddTool(
       toolCallId,
       timestamp: now,
       envId: addParams.envId,
-      displayName: addParams.displayName,
       ports: environmentPorts,
       upgradedExistingLocalEnvironment: addParams.upgradedExistingLocalEnvironment,
       ...(managerBacked?.manager === undefined
@@ -9807,7 +9706,7 @@ function createEnvironmentMutationContext(
 
   const configuredConfig = staticConfigResult.value.environments?.[envId];
   const configuredEnvironment = configuredConfig !== undefined;
-  if (configuredEnvironment && !isBrowserOSShopManagerEnvironment(configuredConfig)) {
+  if (configuredEnvironment) {
     return {
       ok: false,
       error: `BrowserOS environment "${envId}" is defined by OpenClaw configuration`,
@@ -9821,7 +9720,7 @@ function createEnvironmentMutationContext(
         configuredEnvironment: true,
         next: {
           updateOpenClawConfig:
-            'This environment comes from OpenClaw configuration. Disable or remove it in the OpenClaw plugin config instead of local BrowserOS shop state.',
+            'This environment comes from OpenClaw configuration. Remove it from OpenClaw config; BrowserOS manager-backed environments should live in manager state only.',
         },
       },
     };
@@ -9896,7 +9795,6 @@ function clearEnvironmentRuntimeSelections(
   envId: string,
 ): void {
   executionContext.confirmedEnvironments.delete(envId);
-  executionContext.displayNameOverrides.delete(envId);
 }
 
 function executeBrowserOSEnvironmentDisableTool(
@@ -10002,6 +9900,8 @@ function executeBrowserOSEnvironmentDeleteTool(
   const reason = readGatewayString(rawParams, args, 'reason');
   const deletedRecord = localContext.record;
   let deletedPath: string | undefined;
+  let deletedPaths: string[] = [];
+  let removedEnvIds = [envId];
   let statePath = localContext.statePath;
   let mergedConfig: BrowserOSOpenClawPluginConfig;
   const managerBacked = isBrowserOSShopManagerEnvironment(deletedRecord.config);
@@ -10027,6 +9927,8 @@ function executeBrowserOSEnvironmentDeleteTool(
       };
     } else {
       deletedPath = managerRemoval.deletedPath;
+      deletedPaths = managerRemoval.deletedPaths ?? (deletedPath === undefined ? [] : [deletedPath]);
+      removedEnvIds = managerRemoval.removedEnvIds ?? [envId];
       if (localContext.configuredEnvironment) {
         localContext.state.environments[envId] = {
           ...deletedRecord,
@@ -10041,19 +9943,18 @@ function executeBrowserOSEnvironmentDeleteTool(
     }
   } else {
     delete localContext.state.environments[envId];
-    if (deleteFiles === true) {
-      try {
-        deletedPath = assertLocalEnvironmentRootIsManaged(executionContext.options, envId);
-        rmSync(deletedPath, { recursive: true, force: true });
-      } catch (error) {
-        return createBrowserOSGatewayFailure(error instanceof Error ? error.message : String(error), {
-          action: 'environment',
-          mode: 'delete',
-          envId,
-          statePath,
-          deleteFiles: true,
-        });
-      }
+    try {
+      deletedPath = assertLocalEnvironmentRootIsManaged(executionContext.options, envId);
+      rmSync(deletedPath, { recursive: true, force: true });
+      deletedPaths = [deletedPath];
+    } catch (error) {
+      return createBrowserOSGatewayFailure(error instanceof Error ? error.message : String(error), {
+        action: 'environment',
+        mode: 'delete',
+        envId,
+        statePath,
+        deleteFiles: true,
+      });
     }
   }
 
@@ -10083,15 +9984,17 @@ function executeBrowserOSEnvironmentDeleteTool(
     mode: 'delete',
     status: 'deleted',
     context: { envId },
-    deleteFiles: deleteFiles === true,
+    deleteFiles: true,
+    cleanDelete: true,
     ...(deletedPath === undefined ? {} : { deletedPath }),
+    deletedPaths,
+    removedEnvIds,
     persisted: {
       statePath,
       durable: true,
     },
     deletedEnvironment: {
       envId: deletedRecord.envId,
-      displayName: getEnvironmentDisplayName(executionContext, envId, deletedRecord.config),
       createdAt: deletedRecord.createdAt,
       updatedAt: deletedRecord.updatedAt,
     },
@@ -10100,7 +10003,8 @@ function executeBrowserOSEnvironmentDeleteTool(
       toolCallId,
       timestamp: now,
       envId,
-      deleteFiles: deleteFiles === true,
+      deleteFiles: true,
+      cleanDelete: true,
       ...(reason === undefined ? {} : { reason }),
     },
     next: {
@@ -10116,7 +10020,8 @@ function executeBrowserOSEnvironmentDeleteTool(
     mode: 'delete',
     envId,
     statePath,
-    deleteFiles: deleteFiles === true,
+    deleteFiles: true,
+    cleanDelete: true,
     ...(deletedPath === undefined ? {} : { deletedPath }),
   });
 }
@@ -10135,7 +10040,7 @@ function executeBrowserOSEnvironmentTool(
   const mode = readEnvironmentMode(rawParams, args);
   if (mode === undefined) {
     return createBrowserOSGatewayFailure('browseros environment mode is not supported', {
-      supportedModes: ['list', 'confirm', 'rename', 'add', 'disable', 'delete'],
+      supportedModes: ['list', 'confirm', 'add', 'delete'],
     });
   }
 
@@ -10176,16 +10081,6 @@ function executeBrowserOSEnvironmentTool(
     });
   }
 
-  if (mode === 'disable') {
-    return executeBrowserOSEnvironmentDisableTool(
-      executionContext,
-      toolCallId,
-      envId,
-      rawParams,
-      args,
-    );
-  }
-
   if (mode === 'delete') {
     return executeBrowserOSEnvironmentDeleteTool(
       executionContext,
@@ -10224,7 +10119,6 @@ function executeBrowserOSEnvironmentTool(
       executionContext,
       envId: resolved.envId,
       toolCallId,
-      ...(environment?.displayName === undefined ? {} : { displayName: environment.displayName }),
     });
     const shopConfirmationId = confirmation.confirmationId;
     const payload = {
@@ -10269,66 +10163,11 @@ function executeBrowserOSEnvironmentTool(
     });
   }
 
-  const displayName = readGatewayString(rawParams, args, 'displayName');
-  if (displayName === undefined) {
-    return createBrowserOSGatewayFailure(
-      'browseros environment displayName is required for rename',
-      {
-        action: 'environment',
-        mode,
-        envId: resolved.envId,
-      },
-    );
-  }
-
-  const summaries = getControlledEnvironmentSummaries(executionContext, config);
-  const duplicate = summaries.find(
-    (shop) => shop.envId !== resolved.envId && shop.displayName === displayName,
-  );
-  if (duplicate !== undefined) {
-    return createBrowserOSGatewayFailure('browseros environment displayName must be unique', {
-      action: 'environment',
-      mode,
-      envId: resolved.envId,
-      duplicateEnvId: duplicate.envId,
-      displayName,
-    });
-  }
-
-  const previousDisplayName = getEnvironmentDisplayName(
-    executionContext,
-    resolved.envId,
-    resolved.config,
-  );
-  executionContext.displayNameOverrides.set(resolved.envId, displayName);
-  const audit = {
-    envId: resolved.envId,
-    previousDisplayName,
-    displayName,
-    toolCallId,
-    timestamp: executionContext.now().toISOString(),
-  };
-  executionContext.renameAudit.push(audit);
-  const payload = {
-    action: 'environment',
-    mode,
-    status: 'renamed',
-    context: { envId: resolved.envId },
-    previousDisplayName,
-    displayName,
-    audit,
-    note: 'Rename is applied to the current plugin runtime context. Persist it through OpenClaw configuration management when a durable config write API is available.',
-  };
-
-  return textResult(JSON.stringify(payload), {
-    status: 'ok',
-    toolName: BROWSEROS_OPENCLAW_TOOL_NAME,
+  return createBrowserOSGatewayFailure('browseros environment mode is not supported', {
+    supportedModes: ['list', 'confirm', 'add', 'delete'],
     action: 'environment',
     mode,
     envId: resolved.envId,
-    previousDisplayName,
-    displayName,
-    audit,
   });
 }
 
@@ -10337,6 +10176,10 @@ function shouldRequireShopConfirmation(
   toolName: string,
 ): boolean {
   return hasControlledEnvironmentTable(config) && !BROWSEROS_READONLY_TOOL_NAME_SET.has(toolName);
+}
+
+function shouldRequireExactEnvId(config: BrowserOSOpenClawPluginConfig): boolean {
+  return hasControlledEnvironmentTable(config);
 }
 
 function createShopSelectionRequiredResult(params: {
@@ -10407,11 +10250,24 @@ function validateGatewayShopConfirmation(
   }
 
   const config = configResult.value;
+  if (
+    shouldRequireExactEnvId(config) &&
+    (nativeParams.envId === undefined || nativeParams.contextEnvId !== true)
+  ) {
+    return createShopSelectionRequiredResult({
+      executionContext,
+      config,
+      nativeParams,
+      reason: 'missing_exact_context_env_id',
+    });
+  }
+
   if (!shouldRequireShopConfirmation(config, nativeParams.toolName)) {
     return undefined;
   }
 
-  if (nativeParams.envId === undefined || nativeParams.contextEnvId !== true) {
+  const confirmedEnvId = nativeParams.envId;
+  if (confirmedEnvId === undefined) {
     return createShopSelectionRequiredResult({
       executionContext,
       config,
@@ -10421,24 +10277,24 @@ function validateGatewayShopConfirmation(
   }
 
   const controlledShops = getControlledEnvironmentSummaries(executionContext, config);
-  if (!controlledShops.some((shop) => shop.envId === nativeParams.envId)) {
+  if (!controlledShops.some((shop) => shop.envId === confirmedEnvId)) {
     return createShopSelectionRequiredResult({
       executionContext,
       config,
       nativeParams,
       reason: 'unknown_context_env_id',
-      requestedEnvId: nativeParams.envId,
+      requestedEnvId: confirmedEnvId,
     });
   }
 
-  const confirmation = executionContext.confirmedEnvironments.get(nativeParams.envId);
+  const confirmation = executionContext.confirmedEnvironments.get(confirmedEnvId);
   if (confirmation === undefined) {
     return createShopSelectionRequiredResult({
       executionContext,
       config,
       nativeParams,
       reason: 'missing_shop_confirmation_id',
-      requestedEnvId: nativeParams.envId,
+      requestedEnvId: confirmedEnvId,
     });
   }
 
@@ -10451,7 +10307,7 @@ function validateGatewayShopConfirmation(
       config,
       nativeParams,
       reason: 'mismatched_shop_confirmation_id',
-      requestedEnvId: nativeParams.envId,
+      requestedEnvId: confirmedEnvId,
     });
   }
 

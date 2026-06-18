@@ -628,13 +628,13 @@ export const browserOSOpenClawGatewayToolParameters = {
       type: 'string',
       enum: ['discover', 'environment', 'routeGraph', 'status', 'native'],
       description:
-        'BrowserOS gateway action. Use discover without toolName for the native tool quick reference, discover with toolName for exact native args schema, environment for controlled shop list/confirmation/rename/add/disable/delete, routeGraph for session-scoped RouteGraph assist controls, status for environment health, and native to call one BrowserOS native tool.',
+        'BrowserOS gateway action. Use discover without toolName for the native tool quick reference, discover with toolName for exact native args schema, environment for controlled environment list/confirmation/add/delete, routeGraph for session-scoped RouteGraph assist controls, status for environment health, and native to call one BrowserOS native tool.',
     },
     mode: {
       type: 'string',
-      enum: ['list', 'confirm', 'rename', 'add', 'delete', 'status', 'enable', 'disable', 'build'],
+      enum: ['list', 'confirm', 'add', 'delete', 'status', 'enable', 'disable', 'build'],
       description:
-        'Action-specific mode. environment uses list, confirm, rename, add, disable, or delete. routeGraph uses status, enable, disable, or build. Other actions ignore mode unless documented in the returned guidance.',
+        'Action-specific mode. environment uses list, confirm, add, or delete. routeGraph uses status, enable, disable, or build. Other actions ignore mode unless documented in the returned guidance.',
     },
     query: {
       type: 'string',
@@ -653,27 +653,7 @@ export const browserOSOpenClawGatewayToolParameters = {
       properties: {
         envId: {
           type: 'string',
-          description: 'Exact controlled BrowserOS environment id selected from environment list.',
-        },
-        platform: {
-          type: 'string',
-          description:
-            'Optional platform selector for compatibility with existing environment routing.',
-        },
-        shopId: {
-          type: 'string',
-          description:
-            'Optional shop id selector for compatibility with existing environment routing.',
-        },
-        accountId: {
-          type: 'string',
-          description:
-            'Optional account id selector for compatibility with existing environment routing.',
-        },
-        proxyId: {
-          type: 'string',
-          description:
-            'Optional proxy id selector for compatibility with existing environment routing.',
+          description: 'Exact BrowserOS environment id selected from environment list.',
         },
       },
       description:
@@ -688,7 +668,7 @@ export const browserOSOpenClawGatewayToolParameters = {
       type: 'string',
       minLength: 1,
       description:
-        'New unique controlled shop display name for environment mode rename or add. This is not an alias.',
+        'Deprecated compatibility field. BrowserOS environments are identified by envId only.',
     },
     loginUrl: {
       type: 'string',
@@ -723,7 +703,7 @@ export const browserOSOpenClawGatewayToolParameters = {
     deleteFiles: {
       type: 'boolean',
       description:
-        'Optional environment mode delete flag. Defaults to false. When true, the runtime removes only the local plugin-managed shop directory after validating it is under the OpenClaw BrowserOS shops root.',
+        'Deprecated compatibility flag. Environment delete always stops the process, removes the manager record, and deletes managed files.',
     },
     reason: {
       type: 'string',

@@ -224,7 +224,6 @@ test('creates the default core BrowserOS public tool surface', () => {
         enum: [
           'list',
           'confirm',
-          'rename',
           'add',
           'delete',
           'status',
@@ -606,20 +605,20 @@ test('compact BrowserOS environment action lists and confirms controlled shops',
     mode: 'list',
   });
   const listPayload = JSON.parse(getResultText(listResult) ?? '{}') as {
-    controlledShops?: Array<{ envId?: string; displayName?: string; status?: string }>;
+    controlledShops?: Array<{ envId?: string; status?: string; mcpUrl?: string }>;
     next?: { afterUserConfirms?: Record<string, unknown> };
   };
 
   expect(listPayload.controlledShops).toMatchObject([
     {
       envId: 'shop-a',
-      displayName: 'PDD Main Store',
       status: 'configured',
+      mcpUrl: 'http://127.0.0.1:9239/mcp',
     },
     {
       envId: 'shop-b',
-      displayName: 'TikTok Main Store',
       status: 'configured',
+      mcpUrl: 'http://127.0.0.1:9240/mcp',
     },
   ]);
   expect(listPayload.next?.afterUserConfirms).toEqual({
@@ -649,7 +648,7 @@ test('compact BrowserOS environment action lists and confirms controlled shops',
   expect(confirmPayload.confirmation?.confirmedAt).toBeTruthy();
 });
 
-test('compact BrowserOS environment action renames the controlled display name', async () => {
+test('compact BrowserOS environment action rejects rename because envId is the only name', async () => {
   const tool = createDefaultBrowserOSOpenClawTools({
     config: {
       defaultEnvId: 'shop-a',
@@ -671,30 +670,8 @@ test('compact BrowserOS environment action renames the controlled display name',
     },
     displayName: 'PDD Primary Store',
   });
-  const renamePayload = JSON.parse(getResultText(renameResult) ?? '{}') as {
-    status?: string;
-    previousDisplayName?: string;
-    displayName?: string;
-  };
-
-  expect(renamePayload).toMatchObject({
-    status: 'renamed',
-    previousDisplayName: 'PDD Main Store',
-    displayName: 'PDD Primary Store',
-  });
-
-  const listResult = await tool?.execute('environment-list-after-rename', {
-    action: 'environment',
-    mode: 'list',
-  });
-  const listPayload = JSON.parse(getResultText(listResult) ?? '{}') as {
-    controlledShops?: Array<{ envId?: string; displayName?: string }>;
-  };
-
-  expect(listPayload.controlledShops?.[0]).toMatchObject({
-    envId: 'shop-a',
-    displayName: 'PDD Primary Store',
-  });
+  expect(getResultStatus(renameResult)).toBe('failed');
+  expect(getResultText(renameResult)).toContain('mode is not supported');
 });
 
 test('compact BrowserOS environment action adds a local shop with auto ports', async () => {
@@ -749,7 +726,9 @@ test('compact BrowserOS environment action adds a local shop with auto ports', a
       autoAllocatedServerPort: true,
     },
   });
-  expect(addPayload.persisted?.statePath).toBe(path.join(homeDir, 'browseros', 'shops.json'));
+  expect(addPayload.persisted?.statePath).toBe(
+    path.join(homeDir, 'browseros-shop-manager', 'state.json'),
+  );
   expect(addPayload.persisted).toMatchObject({
     source: 'browseros-shop-manager',
   });
@@ -762,20 +741,21 @@ test('compact BrowserOS environment action adds a local shop with auto ports', a
       {
         name?: string;
         platform?: string;
-        ports?: { cdp?: number; server?: number; extension?: number };
+        ports?: { cdp?: number; server?: number; extension?: number; oauthCallback?: number };
         loginState?: { status?: string; updatedAt?: string };
       }
     >;
   };
   expect(managerState.shops?.['shop-c']).toMatchObject({
-    name: 'Shop C',
-    platform: 'tiktok',
+    name: 'shop-c',
     ports: {
       cdp: 9103,
       server: 9202,
       extension: 9302,
+      oauthCallback: 9402,
     },
   });
+  expect(managerState.shops?.['shop-c']?.platform).toBeUndefined();
   expect(managerState.shops?.['shop-c']?.loginState?.status).toBe('unknown');
 
   const listResult = await tool?.execute('environment-list-after-add', {
@@ -783,16 +763,14 @@ test('compact BrowserOS environment action adds a local shop with auto ports', a
     mode: 'list',
   });
   const listPayload = JSON.parse(getResultText(listResult) ?? '{}') as {
-    controlledShops?: Array<{ envId?: string; displayName?: string; status?: string }>;
+    controlledShops?: Array<{ envId?: string; status?: string }>;
   };
   expect(listPayload.controlledShops).toMatchObject([
     {
       envId: 'shop-a',
-      displayName: 'PDD Main Store',
     },
     {
       envId: 'shop-c',
-      displayName: 'Shop C',
       status: 'configured',
     },
   ]);
@@ -813,76 +791,6 @@ test('compact BrowserOS environment action adds a local shop with auto ports', a
   expect(confirmPayload.context?.envId).toBe('shop-c');
   expect(confirmPayload.shopConfirmationId?.startsWith('browseros-confirm:shop-c:')).toBe(true);
 
-  const disableResult = await tool?.execute('environment-disable-added-shop', {
-    action: 'environment',
-    mode: 'disable',
-    context: {
-      envId: 'shop-c',
-    },
-    reason: 'temporarily paused by operator',
-  });
-  const disablePayload = JSON.parse(getResultText(disableResult) ?? '{}') as {
-    status?: string;
-    context?: { envId?: string };
-    environment?: { enabled?: boolean; status?: string };
-    persisted?: { statePath?: string };
-    audit?: { reason?: string };
-  };
-  expect(disablePayload.status).toBe('disabled');
-  expect(disablePayload.context?.envId).toBe('shop-c');
-  expect(disablePayload.environment).toMatchObject({
-    enabled: false,
-    status: 'disabled',
-  });
-  expect(disablePayload.audit?.reason).toBe('temporarily paused by operator');
-
-  const disabledListResult = await tool?.execute('environment-list-after-disable', {
-    action: 'environment',
-    mode: 'list',
-  });
-  const disabledListPayload = JSON.parse(getResultText(disabledListResult) ?? '{}') as {
-    controlledShops?: Array<{ envId?: string; status?: string; enabled?: boolean }>;
-  };
-  expect(disabledListPayload.controlledShops).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({
-        envId: 'shop-c',
-        enabled: false,
-        status: 'disabled',
-      }),
-    ]),
-  );
-
-  const disabledNativeTool = createPublicBrowserOSOpenClawTools({
-    openClawHomeDir: homeDir,
-    config: {
-      environments: {
-        'shop-a': {
-          lifecycle: {
-            serverPort: 9201,
-          },
-        },
-      },
-    },
-  }).find((candidate) => candidate.name === BROWSEROS_OPENCLAW_TOOL_NAME);
-  await disabledNativeTool?.execute('discover-before-disabled-native', {
-    action: 'discover',
-  });
-  await disabledNativeTool?.execute('discover-disabled-native-schema', {
-    action: 'discover',
-    toolName: BROWSEROS_LIST_PAGES_TOOL_NAME,
-  });
-  const disabledNativeResult = await disabledNativeTool?.execute('native-disabled-shop', {
-    action: 'native',
-    context: {
-      envId: 'shop-c',
-    },
-    toolName: BROWSEROS_LIST_PAGES_TOOL_NAME,
-    args: {},
-  });
-  expect(getResultStatus(disabledNativeResult)).toBe('failed');
-  expect(getResultText(disabledNativeResult)).toContain('disabled');
-
   const deleteResult = await tool?.execute('environment-delete-added-shop', {
     action: 'environment',
     mode: 'delete',
@@ -898,8 +806,10 @@ test('compact BrowserOS environment action adds a local shop with auto ports', a
   };
   expect(deletePayload.status).toBe('deleted');
   expect(deletePayload.context?.envId).toBe('shop-c');
-  expect(deletePayload.deleteFiles).toBe(false);
-  expect(deletePayload.deletedPath).toBeUndefined();
+  expect(deletePayload.deleteFiles).toBe(true);
+  expect(deletePayload.deletedPath).toBe(
+    path.join(homeDir, 'browseros-shop-manager', 'shops', 'shop-c'),
+  );
 
   const afterDeleteListResult = await tool?.execute('environment-list-after-delete', {
     action: 'environment',
@@ -1005,11 +915,7 @@ mkdirSync(paths.uploadsDir, { recursive: true });
 const shop = {
   envId,
   enabled: true,
-  name: option('--name'),
-  platform: option('--platform'),
-  shopId: option('--shop-id'),
-  accountId: option('--account-id'),
-  proxyId: option('--proxy-id'),
+  name: envId,
   homeUrl: option('--home-url'),
   ports: {
     cdp: Number(option('--cdp-port')),
@@ -1099,17 +1005,12 @@ console.log(JSON.stringify({
     mode: 'list',
   });
   const listPayload = JSON.parse(getResultText(listResult) ?? '{}') as {
-    controlledShops?: Array<{
-      envId?: string;
-      displayName?: string;
-      mcpUrl?: string;
-    }>;
+    controlledShops?: Array<{ envId?: string; mcpUrl?: string }>;
   };
   expect(listPayload.controlledShops).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         envId: 'shop-c',
-        displayName: 'Shop C',
         mcpUrl: 'http://127.0.0.1:9202/mcp',
       }),
     ]),
@@ -1173,23 +1074,24 @@ test('compact BrowserOS environment add bootstraps a bundled manager when no sho
     shops?: Record<
       string,
       {
+        homeUrl?: string;
         name?: string;
         platform?: string;
-        homeUrl?: string;
-        ports?: { cdp?: number; server?: number; extension?: number };
+        ports?: { cdp?: number; server?: number; extension?: number; oauthCallback?: number };
       }
     >;
   };
   expect(managerState.shops?.['shop-c']).toMatchObject({
-    name: 'Shop C',
-    platform: 'tiktok',
+    name: 'shop-c',
     homeUrl: 'https://seller.example.test/home',
     ports: {
       cdp: 9102,
       server: 9201,
       extension: 9301,
+      oauthCallback: 9401,
     },
   });
+  expect(managerState.shops?.['shop-c']?.platform).toBeUndefined();
 });
 
 test('compact BrowserOS repairs old local shops missing manager start command', async () => {
@@ -1247,55 +1149,21 @@ test('compact BrowserOS repairs old local shops missing manager start command', 
     expect.arrayContaining([
       expect.objectContaining({
         envId: 'shop-c',
-        displayName: 'Shop C',
         status: 'configured',
       }),
     ]),
   );
 
   const localState = JSON.parse(await readFile(statePath, 'utf8')) as {
-    environments?: Record<
-      string,
-      {
-        config?: {
-          lifecycle?: { startCommand?: string; startArgs?: string[]; serverPort?: number };
-          metadata?: {
-            managedBy?: string;
-            managerTemplateEnvId?: string;
-            managerStatePath?: string;
-            cdpPort?: number;
-            serverPort?: number;
-            extensionPort?: number;
-          };
-        };
-      }
-    >;
+    environments?: Record<string, unknown>;
   };
-  const shopConfig = localState.environments?.['shop-c']?.config;
   const managerStatePath = path.join(homeDir, 'browseros-shop-manager', 'state.json');
 
-  expect(shopConfig).toMatchObject({
-    lifecycle: {
-      startCommand: process.execPath,
-      startArgs: [
-        expect.stringContaining(path.join('bin', 'browseros-shop-manager.mjs')),
-        'start',
-        'shop-c',
-        '--state',
-        managerStatePath,
-        '--json',
-      ],
-      serverPort: 9203,
-    },
-    metadata: {
-      managedBy: 'browseros-shop-manager',
-      managerTemplateEnvId: '<bundled>',
-      managerStatePath,
-      cdpPort: 9104,
-      serverPort: 9203,
-      extensionPort: 9303,
-    },
-  });
+  expect(localState.environments).toEqual({});
+  const managerState = JSON.parse(await readFile(managerStatePath, 'utf8')) as {
+    shops?: Record<string, { ports?: { server?: number } }>;
+  };
+  expect(managerState.shops?.['shop-c']?.ports?.server).toBe(9203);
 });
 
 test('resolves BrowserOS extension root for source and dist module layouts', async () => {
@@ -1457,8 +1325,8 @@ console.log(JSON.stringify({
     persisted?: { upgradedExistingLocalEnvironment?: boolean };
   };
 
-  expect(upgradePayload.status).toBe('updated');
-  expect(upgradePayload.persisted?.upgradedExistingLocalEnvironment).toBe(true);
+  expect(upgradePayload.status).toBe('added');
+  expect(upgradePayload.persisted?.upgradedExistingLocalEnvironment).toBe(false);
   expect(upgradePayload.lifecycle).toMatchObject({
     autoConfiguredStartCommand: true,
     ports: {
@@ -1472,14 +1340,12 @@ console.log(JSON.stringify({
     args?: string[];
     shops?: Record<string, { homeUrl?: string; ports?: { server?: number } }>;
   };
-  expect(managerState.args).toContain('--home-url');
-  expect(managerState.args).toContain('https://seller.example.test/home');
   expect(managerState.shops?.['shop-c']).toMatchObject({
-    homeUrl: 'https://seller.example.test/home',
     ports: {
       server: 9202,
     },
   });
+  expect(managerState.shops?.['shop-c']?.homeUrl).toBeUndefined();
 
   const localState = JSON.parse(
     await readFile(localStatePath, 'utf8'),
@@ -1536,7 +1402,7 @@ test('compact BrowserOS environment add rejects the reserved default envId', asy
   });
 
   expect(getResultStatus(result)).toBe('failed');
-  expect(getResultText(result)).toContain('reserved default BrowserOS envId "browseros"');
+  expect(getResultText(result)).toContain('reserved BrowserOS envId "browseros"');
 });
 
 test('compact BrowserOS manager-first resolution ignores stale local browser instance bindings', async () => {
@@ -1652,7 +1518,7 @@ test('compact BrowserOS environment delete can remove manager shop files when re
   expect(state.shops?.['shop-c']).toBeUndefined();
 });
 
-test('compact BrowserOS environment disable and delete refuse OpenClaw config shops', async () => {
+test('compact BrowserOS environment delete refuses OpenClaw config shops', async () => {
   const homeDir = await mkdtemp(path.join(tmpdir(), 'browseros-config-shop-manage-'));
   const tool = createDefaultBrowserOSOpenClawTools({
     openClawHomeDir: homeDir,
@@ -1667,22 +1533,6 @@ test('compact BrowserOS environment disable and delete refuse OpenClaw config sh
       },
     },
   })[0];
-
-  const disableResult = await tool?.execute('environment-disable-config-shop', {
-    action: 'environment',
-    mode: 'disable',
-    context: {
-      envId: 'shop-a',
-    },
-  });
-  expect(getResultStatus(disableResult)).toBe('failed');
-  expect(getResultText(disableResult)).toContain('OpenClaw configuration');
-  expect(disableResult?.details).toMatchObject({
-    action: 'environment',
-    mode: 'disable',
-    envId: 'shop-a',
-    configuredEnvironment: true,
-  });
 
   const deleteResult = await tool?.execute('environment-delete-config-shop', {
     action: 'environment',
@@ -1702,7 +1552,7 @@ test('compact BrowserOS environment disable and delete refuse OpenClaw config sh
   });
 });
 
-test('compact BrowserOS environment delete can hide manager-backed config shops', async () => {
+test('compact BrowserOS environment delete refuses manager-backed OpenClaw config shops', async () => {
   const homeDir = await mkdtemp(path.join(tmpdir(), 'browseros-manager-config-shop-delete-'));
   const tool = createDefaultBrowserOSOpenClawTools({
     openClawHomeDir: homeDir,
@@ -1744,15 +1594,8 @@ test('compact BrowserOS environment delete can hide manager-backed config shops'
       envId: 'shop-a',
     },
   });
-  const deletePayload = JSON.parse(getResultText(deleteResult) ?? '{}') as {
-    status?: string;
-    context?: { envId?: string };
-    remainingControlledShops?: Array<{ envId?: string }>;
-  };
-
-  expect(deletePayload.status).toBe('deleted');
-  expect(deletePayload.context?.envId).toBe('shop-a');
-  expect(deletePayload.remainingControlledShops?.map((shop) => shop.envId)).toEqual(['shop-b']);
+  expect(getResultStatus(deleteResult)).toBe('failed');
+  expect(getResultText(deleteResult)).toContain('OpenClaw configuration');
 
   const listResult = await tool?.execute('environment-list-after-manager-config-delete', {
     action: 'environment',
@@ -1761,15 +1604,8 @@ test('compact BrowserOS environment delete can hide manager-backed config shops'
   const listPayload = JSON.parse(getResultText(listResult) ?? '{}') as {
     controlledShops?: Array<{ envId?: string }>;
   };
-  expect(listPayload.controlledShops?.map((shop) => shop.envId)).toEqual(['shop-b']);
-
-  const state = JSON.parse(
-    await readFile(path.join(homeDir, 'browseros', 'shops.json'), 'utf8'),
-  ) as {
-    environments?: Record<string, { deletedAt?: string; config?: { displayName?: string } }>;
-  };
-  expect(state.environments?.['shop-a']?.deletedAt).toEqual(expect.any(String));
-  expect(state.environments?.['shop-a']?.config?.displayName).toBe('Shop A');
+  expect(listPayload.controlledShops?.map((shop) => shop.envId)).toEqual(['shop-a', 'shop-b']);
+  await expect(readFile(path.join(homeDir, 'browseros', 'shops.json'), 'utf8')).rejects.toThrow();
 });
 
 test('compact BrowserOS blocks cross-shop fallback after a target shop failure', async () => {
@@ -1884,7 +1720,7 @@ test('controlled BrowserOS write calls without envId require shop selection befo
   });
 });
 
-test('default browseros endpoint failure does not block confirming a real shop', async () => {
+test('default browseros is not used when a controlled shop envId is missing', async () => {
   const tools = createPublicBrowserOSOpenClawTools({
     config: {
       defaultEnvId: 'browseros',
@@ -1912,7 +1748,12 @@ test('default browseros endpoint failure does not block confirming a real shop',
 
   const defaultFailure = await listPagesTool?.execute('default-browseros-missing-endpoint', {});
   expect(getResultStatus(defaultFailure)).toBe('failed');
-  expect(getResultText(defaultFailure)).toContain('missing a BrowserOS endpoint');
+  expect(getResultText(defaultFailure)).toContain('BrowserOS shop selection is required');
+  expect(defaultFailure?.details).toMatchObject({
+    selectionRequired: true,
+    selectionStatus: 'selection_required',
+    reason: 'missing_exact_context_env_id',
+  });
 
   const confirmShopA = await gatewayTool?.execute('confirm-shop-a-after-default-failure', {
     action: 'environment',
@@ -2027,30 +1868,21 @@ test('BrowserOS manager aliases sharing one instance are coalesced to one contro
   const tool = createDefaultBrowserOSOpenClawTools({
     openClawHomeDir: homeDir,
     config: {
-      defaultEnvId: 'browseros',
-      environments: {
-        browseros: {
-          displayName: 'Default BrowserOS',
-          lifecycle: {
-            serverPort: 9201,
-            startCommand: process.execPath,
-            startArgs: [
-              path.join('bin', 'browseros-shop-manager.mjs'),
-              'start',
-              'browseros',
-              '--state',
-              managerStatePath,
-              '--json',
-            ],
-          },
-          metadata: {
-            managedBy: 'browseros-shop-manager',
-            managerStatePath,
-            cdpPort: 9102,
-            serverPort: 9201,
-            extensionPort: 9301,
-          },
-        },
+      lifecycle: {
+        serverPort: 9201,
+        startCommand: process.execPath,
+        startArgs: [
+          path.join('bin', 'browseros-shop-manager.mjs'),
+          'start',
+          'shop-a',
+          '--state',
+          managerStatePath,
+          '--json',
+        ],
+      },
+      metadata: {
+        managedBy: 'browseros-shop-manager',
+        managerStatePath,
       },
     },
   })[0];
@@ -3298,7 +3130,7 @@ test('starts a managed BrowserOS lifecycle endpoint without explicit mcpUrl', as
   );
 
   const result = await tool?.execute('call-managed-lifecycle', {
-    shopId: 'shop-a',
+    envId: 'shop-a',
   });
 
   expect(healthCalls).toEqual(['http://127.0.0.1:9203/health', 'http://127.0.0.1:9203/health']);
@@ -3317,7 +3149,6 @@ test('starts a managed BrowserOS lifecycle endpoint without explicit mcpUrl', as
     status: 'ok',
     toolName: BROWSEROS_LIST_PAGES_TOOL_NAME,
     envId: 'shop-a',
-    shopId: 'shop-a',
     mcpUrl: 'http://127.0.0.1:9203/mcp',
     lifecycle: {
       managed: true,
@@ -3329,7 +3160,7 @@ test('starts a managed BrowserOS lifecycle endpoint without explicit mcpUrl', as
   });
 });
 
-test('routes native calls by platform selector without forwarding selector params', async () => {
+test('native calls by platform selector require exact envId in final architecture', async () => {
   const calls: Array<{ toolName: string; args: Record<string, unknown> }> = [];
   const clientUrls: string[] = [];
   const tool = createBrowserOSOpenClawTools({
@@ -3378,16 +3209,14 @@ test('routes native calls by platform selector without forwarding selector param
     platform: 'pinduoduo',
   });
 
-  expect(clientUrls).toEqual(['http://127.0.0.1:9204/mcp']);
-  expect(calls).toEqual([{ toolName: BROWSEROS_LIST_PAGES_TOOL_NAME, args: {} }]);
-  expect(getResultText(result)).toBe('{"pages":[]}');
+  expect(getResultStatus(result)).toBe('failed');
+  expect(clientUrls).toEqual([]);
+  expect(calls).toEqual([]);
+  expect(getResultText(result)).toContain('BrowserOS shop selection is required');
   expect(result?.details).toMatchObject({
-    status: 'ok',
-    toolName: BROWSEROS_LIST_PAGES_TOOL_NAME,
-    envId: 'pdd-main',
-    platform: 'pinduoduo',
-    matchedBy: 'identity',
-    mcpUrl: 'http://127.0.0.1:9204/mcp',
+    selectionRequired: true,
+    selectionStatus: 'selection_required',
+    reason: 'missing_exact_context_env_id',
   });
 });
 
