@@ -823,7 +823,7 @@ function mergeBrowserOSPluginConfig(
   const baseEnvironments = Object.fromEntries(
     Object.entries(base.environments ?? {}).filter(([envId]) => !deletedEnvIds.has(envId)),
   );
-  const defaultEnvId =
+  const requestedDefaultEnvId =
     base.defaultEnvId !== undefined && deletedEnvIds.has(base.defaultEnvId)
       ? Object.keys({
           ...baseEnvironments,
@@ -831,15 +831,153 @@ function mergeBrowserOSPluginConfig(
         }).at(0)
       : base.defaultEnvId;
   const { defaultEnvId: _defaultEnvId, environments: _environments, ...restBase } = base;
+  const environments = coalesceBrowserOSManagerEnvironmentAliases({
+    ...baseEnvironments,
+    ...persistedEnvironments,
+  });
+  const firstEnvId = Object.keys(environments).at(0);
+  const defaultEnvId =
+    requestedDefaultEnvId !== undefined && environments[requestedDefaultEnvId] !== undefined
+      ? requestedDefaultEnvId
+      : firstEnvId;
 
   return {
     ...restBase,
     ...(defaultEnvId === undefined ? {} : { defaultEnvId }),
-    environments: {
-      ...baseEnvironments,
-      ...persistedEnvironments,
-    },
+    environments,
   };
+}
+
+function getBrowserOSManagerEnvironmentInstanceKey(
+  envId: string,
+  config: BrowserOSOpenClawEnvironmentConfig,
+): string | undefined {
+  if (!isBrowserOSShopManagerEnvironment(config)) {
+    return undefined;
+  }
+
+  const ports = readEnvironmentPorts(config);
+  if (ports !== undefined) {
+    return `ports:${ports.cdp}:${ports.server}:${ports.extension}`;
+  }
+
+  const shopRoot =
+    typeof config.metadata?.shopRoot === 'string' && config.metadata.shopRoot.trim().length > 0
+      ? config.metadata.shopRoot
+      : undefined;
+  if (shopRoot !== undefined) {
+    return `shopRoot:${normalizeComparablePath(shopRoot)}`;
+  }
+
+  const mcpUrl = deriveBrowserOSMcpUrl(config);
+  return mcpUrl === undefined ? undefined : `mcpUrl:${mcpUrl}`;
+}
+
+function scoreBrowserOSManagerEnvironmentAlias(
+  envId: string,
+  config: BrowserOSOpenClawEnvironmentConfig,
+): number {
+  let score = 0;
+  if (envId === DEFAULT_BROWSEROS_OPENCLAW_ENV_ID) {
+    score -= 1_000;
+  }
+  if (envId === 'default-browser') {
+    score -= 500;
+  }
+  if (deriveBrowserOSMcpUrl(config) !== undefined) {
+    score += 100;
+  }
+  if (config.enabled !== false) {
+    score += 20;
+  }
+  if (config.loginUrl !== undefined || config.homeUrl !== undefined) {
+    score += 10;
+  }
+  if (config.shopId === envId) {
+    score += 5;
+  }
+  if (config.displayName === envId) {
+    score += 3;
+  }
+
+  return score - envId.length / 100;
+}
+
+function coalesceBrowserOSManagerEnvironmentAliases(
+  environments: Record<string, BrowserOSOpenClawEnvironmentConfig>,
+): Record<string, BrowserOSOpenClawEnvironmentConfig> {
+  const entriesByInstance = new Map<
+    string,
+    Array<{ envId: string; config: BrowserOSOpenClawEnvironmentConfig }>
+  >();
+
+  for (const [envId, config] of Object.entries(environments)) {
+    const instanceKey = getBrowserOSManagerEnvironmentInstanceKey(envId, config);
+    if (instanceKey === undefined) {
+      continue;
+    }
+
+    const entries = entriesByInstance.get(instanceKey) ?? [];
+    entries.push({ envId, config });
+    entriesByInstance.set(instanceKey, entries);
+  }
+
+  const selectedEnvIds = new Set<string>();
+  for (const entries of entriesByInstance.values()) {
+    if (entries.length <= 1 || !shouldCoalesceBrowserOSManagerAliases(entries)) {
+      continue;
+    }
+
+    const selected = entries
+      .map((entry) => ({
+        ...entry,
+        score: scoreBrowserOSManagerEnvironmentAlias(entry.envId, entry.config),
+      }))
+      .sort((left, right) => right.score - left.score || left.envId.localeCompare(right.envId))[0];
+    if (selected !== undefined) {
+      selectedEnvIds.add(selected.envId);
+    }
+  }
+
+  return Object.fromEntries(
+    Object.entries(environments).filter(([envId, config]) => {
+      const instanceKey = getBrowserOSManagerEnvironmentInstanceKey(envId, config);
+      const entries = instanceKey === undefined ? undefined : entriesByInstance.get(instanceKey);
+      return (
+        instanceKey === undefined ||
+        entries === undefined ||
+        entries.length <= 1 ||
+        !shouldCoalesceBrowserOSManagerAliases(entries) ||
+        selectedEnvIds.has(envId)
+      );
+    }),
+  );
+}
+
+function normalizeBrowserOSAliasId(value: string | undefined): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  const normalized = value.trim().toLowerCase().replace(/\s+/g, '-');
+  return normalized.length === 0 ? undefined : normalized;
+}
+
+function shouldCoalesceBrowserOSManagerAliases(
+  entries: Array<{ envId: string; config: BrowserOSOpenClawEnvironmentConfig }>,
+): boolean {
+  const envIds = new Set(entries.map((entry) => entry.envId));
+  if (
+    envIds.has(DEFAULT_BROWSEROS_OPENCLAW_ENV_ID) ||
+    envIds.has('default-browser')
+  ) {
+    return true;
+  }
+
+  return entries.some((entry) => {
+    const displayAlias = normalizeBrowserOSAliasId(entry.config.displayName);
+    return displayAlias !== undefined && displayAlias !== entry.envId && envIds.has(displayAlias);
+  });
 }
 
 function normalizeComparablePath(value: string): string {
@@ -6094,6 +6232,14 @@ async function executeBrowserOSNativeTool(
   }
 
   const config = configResult.value;
+  const earlyShopConfirmationFailure = validateGatewayShopConfirmation(
+    executionContext,
+    nativeParams,
+  );
+  if (earlyShopConfirmationFailure !== undefined) {
+    return earlyShopConfirmationFailure;
+  }
+
   const environmentConfigResult = resolveBrowserOSOpenClawEnvironmentConfig(
     config,
     nativeParams.envId,
@@ -6144,12 +6290,14 @@ async function executeBrowserOSNativeTool(
   ): Promise<TextToolResult<Record<string, unknown>>> => {
     const audit = makeAudit('failed', error, aclRuleId, auditConfig);
     await emitAuditRecord(executionContext, audit);
-    rememberFallbackGuard({
-      executionContext,
-      envId: environmentConfigResult.envId,
-      reason: error,
-      toolCallId,
-    });
+    if (environmentConfigResult.envId !== DEFAULT_BROWSEROS_OPENCLAW_ENV_ID) {
+      rememberFallbackGuard({
+        executionContext,
+        envId: environmentConfigResult.envId,
+        reason: error,
+        toolCallId,
+      });
+    }
 
     return failedOpenClawResult({
       error,
@@ -6191,11 +6339,6 @@ async function executeBrowserOSNativeTool(
       },
       denyingAclRule.id,
     );
-  }
-
-  const shopConfirmationFailure = validateGatewayShopConfirmation(executionContext, nativeParams);
-  if (shopConfirmationFailure !== undefined) {
-    return shopConfirmationFailure;
   }
 
   const lockRequired = shouldLockEnvironment(nativeParams.toolName);

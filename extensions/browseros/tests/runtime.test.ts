@@ -1851,6 +1851,176 @@ test('compact BrowserOS blocks cross-shop fallback after a target shop failure',
   });
 });
 
+test('controlled BrowserOS write calls without envId require shop selection before default routing', async () => {
+  const clickToolName = createBrowserOSOpenClawNamespacedToolName(BROWSEROS_CLICK_TOOL_NAME);
+  const clickTool = createPublicBrowserOSOpenClawTools({
+    config: {
+      environments: {
+        'shop-a': {
+          displayName: 'PDD Main Store',
+          shopId: 'shop-a',
+          mcpUrl: 'http://127.0.0.1:9239/mcp',
+          allowlist: [BROWSEROS_CLICK_TOOL_NAME],
+        },
+      },
+    },
+  }).find((candidate) => candidate.name === clickToolName);
+
+  const result = await clickTool?.execute('direct-click-missing-env-id', {
+    page: 1,
+    element: 22,
+  });
+
+  expect(getResultStatus(result)).toBe('failed');
+  expect(getResultText(result)).toContain('BrowserOS shop selection is required');
+  expect(result?.details).toMatchObject({
+    selectionRequired: true,
+    selectionStatus: 'selection_required',
+    reason: 'missing_exact_context_env_id',
+  });
+});
+
+test('default browseros endpoint failure does not block confirming a real shop', async () => {
+  const tools = createPublicBrowserOSOpenClawTools({
+    config: {
+      defaultEnvId: 'browseros',
+      environments: {
+        browseros: {
+          displayName: 'Default BrowserOS',
+          lifecycle: {
+            startCommand: 'browseros_server',
+          },
+        },
+        'shop-a': {
+          displayName: 'PDD Main Store',
+          shopId: 'shop-a',
+          mcpUrl: 'http://127.0.0.1:9239/mcp',
+          allowlist: [BROWSEROS_CLICK_TOOL_NAME],
+        },
+      },
+    },
+  });
+  const listPagesTool = tools.find(
+    (candidate) =>
+      candidate.name === createBrowserOSOpenClawNamespacedToolName(BROWSEROS_LIST_PAGES_TOOL_NAME),
+  );
+  const gatewayTool = tools.find((candidate) => candidate.name === 'browseros');
+
+  const defaultFailure = await listPagesTool?.execute('default-browseros-missing-endpoint', {});
+  expect(getResultStatus(defaultFailure)).toBe('failed');
+  expect(getResultText(defaultFailure)).toContain('missing a BrowserOS endpoint');
+
+  const confirmShopA = await gatewayTool?.execute('confirm-shop-a-after-default-failure', {
+    action: 'environment',
+    mode: 'confirm',
+    context: {
+      envId: 'shop-a',
+    },
+  });
+  const confirmPayload = JSON.parse(getResultText(confirmShopA) ?? '{}') as {
+    status?: string;
+    context?: { envId?: string };
+  };
+
+  expect(confirmPayload.status).toBe('confirmed');
+  expect(confirmPayload.context?.envId).toBe('shop-a');
+});
+
+test('BrowserOS manager aliases sharing one instance are coalesced to one controlled shop', async () => {
+  const homeDir = await mkdtemp(path.join(tmpdir(), 'browseros-manager-aliases-'));
+  const statePath = path.join(homeDir, 'browseros', 'shops.json');
+  const managerStatePath = path.join(homeDir, 'browseros-shop-manager', 'state.json');
+  await mkdir(path.dirname(statePath), { recursive: true });
+  await writeFile(
+    statePath,
+    `${JSON.stringify(
+      {
+        version: 1,
+        environments: {
+          browseros: {
+            envId: 'browseros',
+            createdAt: '2026-06-18T10:00:00.000Z',
+            updatedAt: '2026-06-18T10:00:00.000Z',
+            config: {
+              enabled: true,
+              displayName: 'main',
+              shopId: 'browseros',
+              lifecycle: {
+                serverPort: 9201,
+                startCommand: process.execPath,
+                startArgs: ['browseros-shop-manager.mjs', 'start', 'browseros'],
+              },
+              metadata: {
+                managedBy: 'browseros-shop-manager',
+                managerStatePath,
+                cdpPort: 9102,
+                serverPort: 9201,
+                extensionPort: 9301,
+              },
+            },
+          },
+          'shop-a': {
+            envId: 'shop-a',
+            createdAt: '2026-06-18T10:01:00.000Z',
+            updatedAt: '2026-06-18T10:01:00.000Z',
+            config: {
+              enabled: true,
+              displayName: 'shop-a',
+              shopId: 'shop-a',
+              loginUrl: 'https://seller.example.test/login',
+              lifecycle: {
+                serverPort: 9201,
+                startCommand: process.execPath,
+                startArgs: ['browseros-shop-manager.mjs', 'start', 'shop-a'],
+              },
+              metadata: {
+                managedBy: 'browseros-shop-manager',
+                managerStatePath,
+                cdpPort: 9102,
+                serverPort: 9201,
+                extensionPort: 9301,
+              },
+            },
+          },
+        },
+      },
+      null,
+      2,
+    )}\n`,
+  );
+
+  const tool = createDefaultBrowserOSOpenClawTools({
+    openClawHomeDir: homeDir,
+    config: {},
+  })[0];
+
+  const listResult = await tool?.execute('environment-list-coalesced-manager-aliases', {
+    action: 'environment',
+    mode: 'list',
+  });
+  const listPayload = JSON.parse(getResultText(listResult) ?? '{}') as {
+    controlledShops?: Array<{ envId?: string }>;
+  };
+
+  expect(getResultStatus(listResult)).toBe('ok');
+  expect(listPayload.controlledShops?.map((shop) => shop.envId)).toEqual(['shop-a']);
+
+  const confirmResult = await tool?.execute('environment-confirm-coalesced-shop-a', {
+    action: 'environment',
+    mode: 'confirm',
+    context: {
+      envId: 'shop-a',
+    },
+  });
+  const confirmPayload = JSON.parse(getResultText(confirmResult) ?? '{}') as {
+    status?: string;
+    context?: { envId?: string };
+  };
+
+  expect(confirmPayload.status).toBe('confirmed');
+  expect(confirmPayload.context?.envId).toBe('shop-a');
+});
+
 test('compact BrowserOS native action requires controlled shop confirmation before write calls', async () => {
   const calls: Array<{ toolName: string; args: Record<string, unknown> }> = [];
   const tool = createDefaultBrowserOSOpenClawTools({

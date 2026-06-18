@@ -1429,7 +1429,6 @@ export function createBrowserOSPluginConfig(state, options = {}) {
   const nodeCommand = options.nodeCommand ?? process.execPath;
   const scriptPath = options.managerScriptPath ?? managerScriptPath;
   const shops = Object.values(state.shops ?? {}).filter((shop) => shop?.enabled !== false);
-  const defaultEnvId = options.defaultEnvId ?? shops.at(0)?.envId;
   const environments = {};
 
   for (const shop of shops) {
@@ -1484,12 +1483,146 @@ export function createBrowserOSPluginConfig(state, options = {}) {
     };
   }
 
+  const controlledEnvironments = coalesceBrowserOSManagerPluginEnvironments(environments);
+  const defaultEnvId =
+    options.defaultEnvId !== undefined && controlledEnvironments[options.defaultEnvId] !== undefined
+      ? options.defaultEnvId
+      : Object.keys(controlledEnvironments).at(0);
+
   return {
     ...(defaultEnvId === undefined ? {} : { defaultEnvId }),
     allowlist: [...DEFAULT_BROWSEROS_ALLOWLIST],
     timeoutMs: 65_000,
-    environments,
+    environments: controlledEnvironments,
   };
+}
+
+function readPluginEnvironmentPorts(config) {
+  const serverPort = config?.lifecycle?.serverPort;
+  if (!Number.isInteger(serverPort)) {
+    return undefined;
+  }
+
+  const metadata = isRecord(config.metadata) ? config.metadata : {};
+  return {
+    cdp: Number.isInteger(metadata.cdpPort) ? metadata.cdpPort : serverPort - 99,
+    server: serverPort,
+    extension: Number.isInteger(metadata.extensionPort) ? metadata.extensionPort : serverPort + 100,
+  };
+}
+
+function getBrowserOSManagerPluginEnvironmentInstanceKey(envId, config) {
+  if (config?.metadata?.managedBy !== 'browseros-shop-manager') {
+    return undefined;
+  }
+
+  const ports = readPluginEnvironmentPorts(config);
+  if (ports !== undefined) {
+    return `ports:${ports.cdp}:${ports.server}:${ports.extension}`;
+  }
+
+  const shopRoot =
+    typeof config.metadata?.shopRoot === 'string' && config.metadata.shopRoot.trim().length > 0
+      ? path.resolve(config.metadata.shopRoot).toLowerCase()
+      : undefined;
+  if (shopRoot !== undefined) {
+    return `shopRoot:${shopRoot}`;
+  }
+
+  return undefined;
+}
+
+function normalizeBrowserOSAliasId(value) {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+
+  const normalized = value.trim().toLowerCase().replace(/\s+/g, '-');
+  return normalized.length === 0 ? undefined : normalized;
+}
+
+function shouldCoalesceBrowserOSManagerPluginAliases(entries) {
+  const envIds = new Set(entries.map((entry) => entry.envId));
+  if (envIds.has('browseros') || envIds.has('default-browser')) {
+    return true;
+  }
+
+  return entries.some((entry) => {
+    const displayAlias = normalizeBrowserOSAliasId(entry.config.displayName);
+    return displayAlias !== undefined && displayAlias !== entry.envId && envIds.has(displayAlias);
+  });
+}
+
+function scoreBrowserOSManagerPluginEnvironmentAlias(envId, config) {
+  let score = 0;
+  if (envId === 'browseros') {
+    score -= 1000;
+  }
+  if (envId === 'default-browser') {
+    score -= 500;
+  }
+  if (config.lifecycle?.serverPort !== undefined || config.mcpUrl !== undefined) {
+    score += 100;
+  }
+  if (config.enabled !== false) {
+    score += 20;
+  }
+  if (config.loginUrl !== undefined || config.homeUrl !== undefined) {
+    score += 10;
+  }
+  if (config.shopId === envId) {
+    score += 5;
+  }
+  if (config.displayName === envId) {
+    score += 3;
+  }
+
+  return score - envId.length / 100;
+}
+
+function coalesceBrowserOSManagerPluginEnvironments(environments) {
+  const entriesByInstance = new Map();
+  for (const [envId, config] of Object.entries(environments)) {
+    const instanceKey = getBrowserOSManagerPluginEnvironmentInstanceKey(envId, config);
+    if (instanceKey === undefined) {
+      continue;
+    }
+
+    const entries = entriesByInstance.get(instanceKey) ?? [];
+    entries.push({ envId, config });
+    entriesByInstance.set(instanceKey, entries);
+  }
+
+  const selectedEnvIds = new Set();
+  for (const entries of entriesByInstance.values()) {
+    if (entries.length <= 1 || !shouldCoalesceBrowserOSManagerPluginAliases(entries)) {
+      continue;
+    }
+
+    const selected = entries
+      .map((entry) => ({
+        ...entry,
+        score: scoreBrowserOSManagerPluginEnvironmentAlias(entry.envId, entry.config),
+      }))
+      .sort((left, right) => right.score - left.score || left.envId.localeCompare(right.envId))[0];
+    if (selected !== undefined) {
+      selectedEnvIds.add(selected.envId);
+    }
+  }
+
+  return Object.fromEntries(
+    Object.entries(environments).filter(([envId, config]) => {
+      const instanceKey = getBrowserOSManagerPluginEnvironmentInstanceKey(envId, config);
+      const entries = instanceKey === undefined ? undefined : entriesByInstance.get(instanceKey);
+      return (
+        instanceKey === undefined ||
+        entries === undefined ||
+        entries.length <= 1 ||
+        !shouldCoalesceBrowserOSManagerPluginAliases(entries) ||
+        selectedEnvIds.has(envId)
+      );
+    }),
+  );
 }
 
 export function createOpenClawConfigPatch(existingConfig, pluginConfig) {
