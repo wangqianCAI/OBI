@@ -750,43 +750,33 @@ test('compact BrowserOS environment action adds a local shop with auto ports', a
     },
   });
   expect(addPayload.persisted?.statePath).toBe(path.join(homeDir, 'browseros', 'shops.json'));
+  expect(addPayload.persisted).toMatchObject({
+    source: 'browseros-shop-manager',
+  });
 
-  const state = JSON.parse(
-    await readFile(path.join(homeDir, 'browseros', 'shops.json'), 'utf8'),
+  const managerState = JSON.parse(
+    await readFile(path.join(homeDir, 'browseros-shop-manager', 'state.json'), 'utf8'),
   ) as {
-    environments?: Record<
+    shops?: Record<
       string,
       {
-        config?: {
-          displayName?: string;
-          platform?: string;
-          lifecycle?: { serverPort?: number; startCommand?: string; startArgs?: string[] };
-          loginState?: { status?: string; updatedAt?: string };
-          metadata?: {
-            cdpPort?: number;
-            extensionPort?: number;
-            managedBy?: string;
-            managerTemplateEnvId?: string;
-          };
-        };
+        name?: string;
+        platform?: string;
+        ports?: { cdp?: number; server?: number; extension?: number };
+        loginState?: { status?: string; updatedAt?: string };
       }
     >;
   };
-  expect(state.environments?.['shop-c']?.config).toMatchObject({
-    displayName: 'Shop C',
+  expect(managerState.shops?.['shop-c']).toMatchObject({
+    name: 'Shop C',
     platform: 'tiktok',
-    lifecycle: {
-      serverPort: 9202,
-    },
-    metadata: {
-      managedBy: 'browseros-shop-manager',
-      managerTemplateEnvId: '<bundled>',
-      cdpPort: 9103,
-      extensionPort: 9302,
+    ports: {
+      cdp: 9103,
+      server: 9202,
+      extension: 9302,
     },
   });
-  expect(state.environments?.['shop-c']?.config?.lifecycle?.startCommand).toBe(process.execPath);
-  expect(state.environments?.['shop-c']?.config?.loginState?.status).toBe('unknown');
+  expect(managerState.shops?.['shop-c']?.loginState?.status).toBe('unknown');
 
   const listResult = await tool?.execute('environment-list-after-add', {
     action: 'environment',
@@ -1012,29 +1002,33 @@ const paths = {
 mkdirSync(paths.profileDir, { recursive: true });
 mkdirSync(paths.downloadsDir, { recursive: true });
 mkdirSync(paths.uploadsDir, { recursive: true });
-writeFileSync(statePath, JSON.stringify({ generatedBy: 'fake-manager', args }, null, 2));
+const shop = {
+  envId,
+  enabled: true,
+  name: option('--name'),
+  platform: option('--platform'),
+  shopId: option('--shop-id'),
+  accountId: option('--account-id'),
+  proxyId: option('--proxy-id'),
+  homeUrl: option('--home-url'),
+  ports: {
+    cdp: Number(option('--cdp-port')),
+    server: Number(option('--server-port')),
+    extension: Number(option('--extension-port')),
+  },
+  paths,
+  loginState: {
+    status: 'login-required',
+    updatedAt: '2026-06-16T10:00:00.000Z',
+  },
+};
+writeFileSync(
+  statePath,
+  JSON.stringify({ generatedBy: 'fake-manager', rootDir, args, shops: { [envId]: shop } }, null, 2),
+);
 console.log(JSON.stringify({
   statePath,
-  shop: {
-    envId,
-    enabled: true,
-    name: option('--name'),
-    platform: option('--platform'),
-    shopId: option('--shop-id'),
-    accountId: option('--account-id'),
-    proxyId: option('--proxy-id'),
-    homeUrl: option('--home-url'),
-    ports: {
-      cdp: Number(option('--cdp-port')),
-      server: Number(option('--server-port')),
-      extension: Number(option('--extension-port')),
-    },
-    paths,
-    loginState: {
-      status: 'login-required',
-      updatedAt: '2026-06-16T10:00:00.000Z',
-    },
-  },
+  shop,
 }));
 `,
   );
@@ -1098,34 +1092,30 @@ console.log(JSON.stringify({
   expect(managerState.args).toContain('--server-port');
   expect(managerState.args).toContain('9202');
 
-  const localState = JSON.parse(
-    await readFile(path.join(homeDir, 'browseros', 'shops.json'), 'utf8'),
-  ) as {
-    environments?: Record<
-      string,
-      {
-        config?: {
-          profileDir?: string;
-          lifecycle?: { startCommand?: string; startArgs?: string[]; serverPort?: number };
-          metadata?: { managedBy?: string; managerTemplateEnvId?: string; cdpPort?: number };
-        };
-      }
-    >;
-  };
-  const shopConfig = localState.environments?.['shop-c']?.config;
-  expect(shopConfig).toMatchObject({
-    profileDir: path.join(managerRoot, 'shops', 'shop-c', 'profile'),
-    lifecycle: {
-      startCommand: process.execPath,
-      startArgs: [managerScript, 'start', 'shop-c', '--state', managerStatePath, '--json'],
-      serverPort: 9202,
-    },
-    metadata: {
-      managedBy: 'browseros-shop-manager',
-      managerTemplateEnvId: 'shop-a',
-      cdpPort: 9103,
-    },
+  await expect(readFile(path.join(homeDir, 'browseros', 'shops.json'), 'utf8')).rejects.toThrow();
+
+  const listResult = await tool?.execute('environment-list-manager-shop-c', {
+    action: 'environment',
+    mode: 'list',
   });
+  const listPayload = JSON.parse(getResultText(listResult) ?? '{}') as {
+    controlledShops?: Array<{
+      envId?: string;
+      displayName?: string;
+      mcpUrl?: string;
+    }>;
+  };
+  expect(listPayload.controlledShops).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        envId: 'shop-c',
+        displayName: 'Shop C',
+        mcpUrl: 'http://127.0.0.1:9202/mcp',
+      }),
+    ]),
+  );
+  const shopC = listPayload.controlledShops?.find((shop) => shop.envId === 'shop-c');
+  expect(shopC).toBeDefined();
 });
 
 test('compact BrowserOS environment add bootstraps a bundled manager when no shop template exists', async () => {
@@ -1176,33 +1166,29 @@ test('compact BrowserOS environment add bootstraps a bundled manager when no sho
     throw new Error('expected bundled manager script path');
   }
 
-  const localState = JSON.parse(
-    await readFile(path.join(homeDir, 'browseros', 'shops.json'), 'utf8'),
+  await expect(readFile(path.join(homeDir, 'browseros', 'shops.json'), 'utf8')).rejects.toThrow();
+  const managerState = JSON.parse(
+    await readFile(path.join(homeDir, 'browseros-shop-manager', 'state.json'), 'utf8'),
   ) as {
-    environments?: Record<
+    shops?: Record<
       string,
       {
-        config?: {
-          profileDir?: string;
-          lifecycle?: { startCommand?: string; startArgs?: string[]; workingDir?: string };
-          metadata?: { managedBy?: string; managerTemplateEnvId?: string };
-        };
+        name?: string;
+        platform?: string;
+        homeUrl?: string;
+        ports?: { cdp?: number; server?: number; extension?: number };
       }
     >;
   };
-  const shopConfig = localState.environments?.['shop-c']?.config;
-  expect(shopConfig?.lifecycle?.startCommand).toBe(process.execPath);
-  expect(shopConfig?.lifecycle?.startArgs).toEqual([
-    bundledManagerScriptPath,
-    'start',
-    'shop-c',
-    '--state',
-    path.join(homeDir, 'browseros-shop-manager', 'state.json'),
-    '--json',
-  ]);
-  expect(shopConfig?.metadata).toMatchObject({
-    managedBy: 'browseros-shop-manager',
-    managerTemplateEnvId: '<bundled>',
+  expect(managerState.shops?.['shop-c']).toMatchObject({
+    name: 'Shop C',
+    platform: 'tiktok',
+    homeUrl: 'https://seller.example.test/home',
+    ports: {
+      cdp: 9102,
+      server: 9201,
+      extension: 9301,
+    },
   });
 });
 
@@ -1366,25 +1352,29 @@ const paths = {
 mkdirSync(paths.profileDir, { recursive: true });
 mkdirSync(paths.downloadsDir, { recursive: true });
 mkdirSync(paths.uploadsDir, { recursive: true });
-writeFileSync(statePath, JSON.stringify({ generatedBy: 'fake-manager', args }, null, 2));
+const shop = {
+  envId,
+  enabled: true,
+  name: option('--name'),
+  platform: option('--platform'),
+  shopId: option('--shop-id'),
+  accountId: option('--account-id'),
+  proxyId: option('--proxy-id'),
+  homeUrl: option('--home-url'),
+  ports: {
+    cdp: Number(option('--cdp-port')),
+    server: Number(option('--server-port')),
+    extension: Number(option('--extension-port')),
+  },
+  paths,
+};
+writeFileSync(
+  statePath,
+  JSON.stringify({ generatedBy: 'fake-manager', rootDir, args, shops: { [envId]: shop } }, null, 2),
+);
 console.log(JSON.stringify({
   statePath,
-  shop: {
-    envId,
-    enabled: true,
-    name: option('--name'),
-    platform: option('--platform'),
-    shopId: option('--shop-id'),
-    accountId: option('--account-id'),
-    proxyId: option('--proxy-id'),
-    homeUrl: option('--home-url'),
-    ports: {
-      cdp: Number(option('--cdp-port')),
-      server: Number(option('--server-port')),
-      extension: Number(option('--extension-port')),
-    },
-    paths,
-  },
+  shop,
 }));
 `,
   );
@@ -1413,26 +1403,39 @@ console.log(JSON.stringify({
       },
     },
   };
-  const originalTool = createDefaultBrowserOSOpenClawTools({
-    openClawHomeDir: homeDir,
-    config: {
-      environments: {
-        'shop-a': {
-          lifecycle: {
-            serverPort: 9201,
+  const localStatePath = path.join(homeDir, 'browseros', 'shops.json');
+  await mkdir(path.dirname(localStatePath), { recursive: true });
+  await writeFile(
+    localStatePath,
+    `${JSON.stringify(
+      {
+        version: 1,
+        environments: {
+          'shop-c': {
+            envId: 'shop-c',
+            createdAt: '2026-06-16T10:00:00.000Z',
+            updatedAt: '2026-06-16T10:00:00.000Z',
+            config: {
+              displayName: 'shop-c',
+              shopId: 'shop-c',
+              homeUrl: 'https://seller.example.test/home',
+              lifecycle: {
+                serverPort: 9202,
+              },
+              metadata: {
+                managedBy: 'browseros-extension',
+                cdpPort: 9103,
+                serverPort: 9202,
+                extensionPort: 9302,
+              },
+            },
           },
         },
       },
-    },
-  })[0];
-  await originalTool?.execute('environment-add-plain-shop-c', {
-    action: 'environment',
-    mode: 'add',
-    context: {
-      envId: 'shop-c',
-    },
-    homeUrl: 'https://seller.example.test/home',
-  });
+      null,
+      2,
+    )}\n`,
+  );
 
   const upgradeTool = createDefaultBrowserOSOpenClawTools({
     openClawHomeDir: homeDir,
@@ -1467,38 +1470,21 @@ console.log(JSON.stringify({
 
   const managerState = JSON.parse(await readFile(managerStatePath, 'utf8')) as {
     args?: string[];
+    shops?: Record<string, { homeUrl?: string; ports?: { server?: number } }>;
   };
   expect(managerState.args).toContain('--home-url');
   expect(managerState.args).toContain('https://seller.example.test/home');
-
-  const localState = JSON.parse(
-    await readFile(path.join(homeDir, 'browseros', 'shops.json'), 'utf8'),
-  ) as {
-    environments?: Record<
-      string,
-      {
-        config?: {
-          homeUrl?: string;
-          lifecycle?: { startCommand?: string; startArgs?: string[]; serverPort?: number };
-          metadata?: { managedBy?: string; managerTemplateEnvId?: string; extensionPort?: number };
-        };
-      }
-    >;
-  };
-  const shopConfig = localState.environments?.['shop-c']?.config;
-  expect(shopConfig).toMatchObject({
+  expect(managerState.shops?.['shop-c']).toMatchObject({
     homeUrl: 'https://seller.example.test/home',
-    lifecycle: {
-      startCommand: process.execPath,
-      startArgs: [managerScript, 'start', 'shop-c', '--state', managerStatePath, '--json'],
-      serverPort: 9202,
-    },
-    metadata: {
-      managedBy: 'browseros-shop-manager',
-      managerTemplateEnvId: 'shop-a',
-      extensionPort: 9302,
+    ports: {
+      server: 9202,
     },
   });
+
+  const localState = JSON.parse(
+    await readFile(localStatePath, 'utf8'),
+  ) as { environments?: Record<string, unknown> };
+  expect(localState.environments?.['shop-c']).toBeUndefined();
 });
 
 test('compact BrowserOS environment add refuses an existing shop envId', async () => {
@@ -1553,61 +1539,79 @@ test('compact BrowserOS environment add rejects the reserved default envId', asy
   expect(getResultText(result)).toContain('reserved default BrowserOS envId "browseros"');
 });
 
-test('compact BrowserOS environment add rejects shared browser instance bindings', async () => {
+test('compact BrowserOS manager-first resolution ignores stale local browser instance bindings', async () => {
   const homeDir = await mkdtemp(path.join(tmpdir(), 'browseros-instance-guard-'));
+  const sharedProfileDir = path.join(homeDir, 'browseros', 'shared-profile');
+  const statePath = path.join(homeDir, 'browseros', 'shops.json');
+  await mkdir(path.dirname(statePath), { recursive: true });
+  await writeFile(
+    statePath,
+    `${JSON.stringify(
+      {
+        version: 1,
+        environments: {
+          'shop-a': {
+            envId: 'shop-a',
+            createdAt: '2026-06-16T10:00:00.000Z',
+            updatedAt: '2026-06-16T10:00:00.000Z',
+            config: {
+              displayName: 'Shop A',
+              profileDir: sharedProfileDir,
+              lifecycle: {
+                serverPort: 9201,
+              },
+              metadata: {
+                managedBy: 'browseros-extension',
+                cdpPort: 9102,
+                serverPort: 9201,
+                extensionPort: 9301,
+              },
+            },
+          },
+          'shop-b': {
+            envId: 'shop-b',
+            createdAt: '2026-06-16T10:01:00.000Z',
+            updatedAt: '2026-06-16T10:01:00.000Z',
+            config: {
+              displayName: 'Shop B',
+              profileDir: sharedProfileDir,
+              lifecycle: {
+                serverPort: 9202,
+              },
+              metadata: {
+                managedBy: 'browseros-extension',
+                cdpPort: 9103,
+                serverPort: 9202,
+                extensionPort: 9302,
+              },
+            },
+          },
+        },
+      },
+      null,
+      2,
+    )}\n`,
+  );
+
   const tool = createDefaultBrowserOSOpenClawTools({
     openClawHomeDir: homeDir,
     config: {},
   })[0];
-
-  const firstResult = await tool?.execute('environment-add-shared-a', {
+  const result = await tool?.execute('environment-list-stale-shared-profile', {
     action: 'environment',
-    mode: 'add',
-    context: {
-      envId: 'shop-a',
-    },
+    mode: 'list',
   });
-  expect(getResultStatus(firstResult)).toBe('ok');
-
-  const sharedProfileDir = path.join(homeDir, 'browseros', 'shared-profile');
-  const statePath = path.join(homeDir, 'browseros', 'shops.json');
-  const state = JSON.parse(await readFile(statePath, 'utf8')) as {
-    environments?: Record<string, { config?: Record<string, unknown> }>;
+  const payload = JSON.parse(getResultText(result) ?? '{}') as {
+    controlledShops?: Array<{ envId?: string }>;
   };
-  if (state.environments?.['shop-a']?.config !== undefined) {
-    state.environments['shop-a'].config.profileDir = sharedProfileDir;
-  }
-  state.environments = {
-    ...(state.environments ?? {}),
-    'shop-b': {
-      config: {
-        ...(state.environments?.['shop-a']?.config ?? {}),
-        displayName: 'Shop B',
-        profileDir: sharedProfileDir,
-      },
-    },
-  };
-  await writeFile(statePath, `${JSON.stringify(state, null, 2)}\n`);
 
-  const secondTool = createDefaultBrowserOSOpenClawTools({
-    openClawHomeDir: homeDir,
-    config: {},
-  })[0];
-  const secondResult = await secondTool?.execute('environment-add-shared-b', {
-    action: 'environment',
-    mode: 'add',
-    context: {
-      envId: 'shop-b',
-    },
-  });
-
-  expect(getResultStatus(secondResult)).toBe('failed');
-  expect(getResultText(secondResult)).toContain('share the same profileDir');
+  expect(getResultStatus(result)).toBe('ok');
+  expect(payload.controlledShops?.map((shop) => shop.envId).sort()).toEqual(['shop-a', 'shop-b']);
 });
 
-test('compact BrowserOS environment delete can remove local shop files when requested', async () => {
+test('compact BrowserOS environment delete can remove manager shop files when requested', async () => {
   const homeDir = await mkdtemp(path.join(tmpdir(), 'browseros-local-delete-files-'));
-  const shopRoot = path.join(homeDir, 'browseros', 'shops', 'shop-c');
+  const shopRoot = path.join(homeDir, 'browseros-shop-manager', 'shops', 'shop-c');
   const sentinelPath = path.join(shopRoot, 'sentinel.txt');
   const tool = createDefaultBrowserOSOpenClawTools({
     openClawHomeDir: homeDir,
@@ -1643,9 +1647,9 @@ test('compact BrowserOS environment delete can remove local shop files when requ
   await expect(stat(shopRoot)).rejects.toThrow();
 
   const state = JSON.parse(
-    await readFile(path.join(homeDir, 'browseros', 'shops.json'), 'utf8'),
-  ) as { environments?: Record<string, unknown> };
-  expect(state.environments?.['shop-c']).toBeUndefined();
+    await readFile(path.join(homeDir, 'browseros-shop-manager', 'state.json'), 'utf8'),
+  ) as { shops?: Record<string, unknown> };
+  expect(state.shops?.['shop-c']).toBeUndefined();
 });
 
 test('compact BrowserOS environment disable and delete refuse OpenClaw config shops', async () => {
@@ -1928,58 +1932,89 @@ test('default browseros endpoint failure does not block confirming a real shop',
 
 test('BrowserOS manager aliases sharing one instance are coalesced to one controlled shop', async () => {
   const homeDir = await mkdtemp(path.join(tmpdir(), 'browseros-manager-aliases-'));
-  const statePath = path.join(homeDir, 'browseros', 'shops.json');
   const managerStatePath = path.join(homeDir, 'browseros-shop-manager', 'state.json');
-  await mkdir(path.dirname(statePath), { recursive: true });
+  await mkdir(path.dirname(managerStatePath), { recursive: true });
   await writeFile(
-    statePath,
+    managerStatePath,
     `${JSON.stringify(
       {
         version: 1,
-        environments: {
+        generatedBy: 'browseros-shop-manager',
+        rootDir: path.join(homeDir, 'browseros-shop-manager'),
+        shops: {
           browseros: {
             envId: 'browseros',
+            enabled: true,
+            name: 'main',
+            shopId: 'browseros',
             createdAt: '2026-06-18T10:00:00.000Z',
             updatedAt: '2026-06-18T10:00:00.000Z',
-            config: {
-              enabled: true,
-              displayName: 'main',
-              shopId: 'browseros',
-              lifecycle: {
-                serverPort: 9201,
-                startCommand: process.execPath,
-                startArgs: ['browseros-shop-manager.mjs', 'start', 'browseros'],
-              },
-              metadata: {
-                managedBy: 'browseros-shop-manager',
-                managerStatePath,
-                cdpPort: 9102,
-                serverPort: 9201,
-                extensionPort: 9301,
-              },
+            ports: {
+              cdp: 9102,
+              server: 9201,
+              extension: 9301,
+            },
+            paths: {
+              shopRoot: path.join(homeDir, 'browseros-shop-manager', 'shops', 'shop-a'),
+              profileDir: path.join(
+                homeDir,
+                'browseros-shop-manager',
+                'shops',
+                'shop-a',
+                'profile',
+              ),
+              downloadsDir: path.join(
+                homeDir,
+                'browseros-shop-manager',
+                'shops',
+                'shop-a',
+                'downloads',
+              ),
+              uploadsDir: path.join(
+                homeDir,
+                'browseros-shop-manager',
+                'shops',
+                'shop-a',
+                'uploads',
+              ),
             },
           },
           'shop-a': {
             envId: 'shop-a',
+            enabled: true,
+            name: 'shop-a',
+            shopId: 'shop-a',
+            loginUrl: 'https://seller.example.test/login',
             createdAt: '2026-06-18T10:01:00.000Z',
             updatedAt: '2026-06-18T10:01:00.000Z',
-            config: {
-              enabled: true,
-              displayName: 'shop-a',
-              shopId: 'shop-a',
-              loginUrl: 'https://seller.example.test/login',
-              lifecycle: {
-                serverPort: 9201,
-                startCommand: process.execPath,
-                startArgs: ['browseros-shop-manager.mjs', 'start', 'shop-a'],
-              },
-              metadata: {
-                managedBy: 'browseros-shop-manager',
-                managerStatePath,
-                cdpPort: 9102,
-                serverPort: 9201,
-                extensionPort: 9301,
-              },
+            ports: {
+              cdp: 9102,
+              server: 9201,
+              extension: 9301,
+            },
+            paths: {
+              shopRoot: path.join(homeDir, 'browseros-shop-manager', 'shops', 'shop-a'),
+              profileDir: path.join(
+                homeDir,
+                'browseros-shop-manager',
+                'shops',
+                'shop-a',
+                'profile',
+              ),
+              downloadsDir: path.join(
+                homeDir,
+                'browseros-shop-manager',
+                'shops',
+                'shop-a',
+                'downloads',
+              ),
+              uploadsDir: path.join(
+                homeDir,
+                'browseros-shop-manager',
+                'shops',
+                'shop-a',
+                'uploads',
+              ),
             },
           },
         },
@@ -1991,7 +2026,33 @@ test('BrowserOS manager aliases sharing one instance are coalesced to one contro
 
   const tool = createDefaultBrowserOSOpenClawTools({
     openClawHomeDir: homeDir,
-    config: {},
+    config: {
+      defaultEnvId: 'browseros',
+      environments: {
+        browseros: {
+          displayName: 'Default BrowserOS',
+          lifecycle: {
+            serverPort: 9201,
+            startCommand: process.execPath,
+            startArgs: [
+              path.join('bin', 'browseros-shop-manager.mjs'),
+              'start',
+              'browseros',
+              '--state',
+              managerStatePath,
+              '--json',
+            ],
+          },
+          metadata: {
+            managedBy: 'browseros-shop-manager',
+            managerStatePath,
+            cdpPort: 9102,
+            serverPort: 9201,
+            extensionPort: 9301,
+          },
+        },
+      },
+    },
   })[0];
 
   const listResult = await tool?.execute('environment-list-coalesced-manager-aliases', {

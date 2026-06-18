@@ -13,6 +13,7 @@ import {
   loadManagerState,
   openShopLogin,
   patchOpenClawConfigFile,
+  removeShopEnvironment,
   saveManagerState,
   setupDefaultShops,
   startShopEnvironment,
@@ -29,6 +30,7 @@ function usage() {
     'Commands:',
     '  setup                         Create shop-a/shop-b and write live plugin config.',
     '  add-shop <envId>              Add or update one shop environment.',
+    '  remove-shop <envId>           Remove one shop from manager state.',
     '  open-login <envId>            Start the shop and open its configured login page.',
     '  mark-login <envId> --status ready|expired|login-required',
     '                                Record the human login/onboarding state.',
@@ -49,6 +51,8 @@ function usage() {
     '  --platform <id>               Platform id such as pinduoduo or tiktok.',
     '  --login-url <url>             Shop backend login URL.',
     '  --home-url <url>              Shop backend home/list URL after login.',
+    '  --delete-files                Delete the managed shop profile/download/upload files.',
+    '  --no-write                    Print export-config JSON without writing a file.',
     '',
     'Examples:',
     '  node scripts/browseros-shop-manager.mjs setup --json',
@@ -236,6 +240,18 @@ async function run() {
       return;
     }
 
+    if (command === 'remove-shop' || command === 'delete-shop') {
+      const envId = options._.at(0);
+      if (envId === undefined) {
+        throw new Error(`${command} requires <envId>`);
+      }
+      const result = await removeShopEnvironment(statePath, envId, {
+        deleteFiles: asBoolean(options.deleteFiles),
+      });
+      printResult(result, options);
+      return;
+    }
+
     if (command === 'open-login') {
       const envId = options._.at(0);
       if (envId === undefined) {
@@ -303,6 +319,10 @@ async function run() {
     if (command === 'export-config') {
       const state = loadManagerState(statePath);
       const pluginConfig = createBrowserOSPluginConfig(state, { statePath });
+      if (asBoolean(options.noWrite)) {
+        printResult({ pluginConfig }, options);
+        return;
+      }
       const outputPath = writeJsonOutput(
         resolveMaybePath(options.output) ?? DEFAULT_LIVE_CONFIG_PATH,
         pluginConfig,

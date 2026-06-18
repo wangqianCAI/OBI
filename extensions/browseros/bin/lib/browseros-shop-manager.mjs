@@ -9,6 +9,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -1390,6 +1391,44 @@ export async function stopShopEnvironment(statePath, envIdInput) {
   };
 }
 
+function assertManagedShopRoot(state, shop) {
+  const shopsRoot = path.resolve(state.rootDir, 'shops');
+  const shopRoot = path.resolve(shop.paths?.shopRoot ?? path.join(shopsRoot, shop.envId));
+  const relativePath = path.relative(shopsRoot, shopRoot);
+
+  if (relativePath.length === 0 || relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
+    throw new Error(`Refusing to delete unmanaged BrowserOS shop path: ${shopRoot}`);
+  }
+
+  return shopRoot;
+}
+
+export async function removeShopEnvironment(statePath, envIdInput, options = {}) {
+  let state = loadManagerState(statePath);
+  const shop = getShopOrThrow(state, envIdInput);
+  const stopped = await stopShopEnvironment(statePath, shop.envId);
+  state = loadManagerState(statePath);
+  delete state.shops[shop.envId];
+  state = saveManagerState(state, statePath, {
+    now: options.now,
+  });
+
+  let deletedPath;
+  if (options.deleteFiles === true) {
+    deletedPath = assertManagedShopRoot(state, shop);
+    rmSync(deletedPath, { recursive: true, force: true });
+  }
+
+  return {
+    statePath: resolveStatePath(statePath),
+    shop,
+    removed: true,
+    deleteFiles: options.deleteFiles === true,
+    ...(deletedPath === undefined ? {} : { deletedPath }),
+    killed: stopped.killed,
+  };
+}
+
 export async function getManagerStatus(statePath = DEFAULT_STATE_PATH, envIdInput, options = {}) {
   const state = loadManagerState(statePath);
   const shops =
@@ -1435,6 +1474,7 @@ export function createBrowserOSPluginConfig(state, options = {}) {
     shop.ports = normalizeShopPorts(shop.ports);
     environments[shop.envId] = {
       enabled: true,
+      displayName: shop.name,
       lifecycle: {
         serverPort: shop.ports.server,
         startCommand: nodeCommand,
@@ -1511,7 +1551,7 @@ function readPluginEnvironmentPorts(config) {
   };
 }
 
-function getBrowserOSManagerPluginEnvironmentInstanceKey(envId, config) {
+function getBrowserOSManagerPluginEnvironmentInstanceKey(_envId, config) {
   if (config?.metadata?.managedBy !== 'browseros-shop-manager') {
     return undefined;
   }

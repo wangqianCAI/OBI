@@ -1,0 +1,230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openclaw.local/browseros/page-graph-evidence.schema.json",
+  "title": "PageGraphEvidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "status",
+    "mode",
+    "observationId",
+    "capturedAt",
+    "platform",
+    "envId",
+    "page",
+    "graph",
+    "cache",
+    "source",
+    "redaction",
+    "warnings"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": ["verified", "source_not_ready", "unmatched", "not_verified"]
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["replay", "live-mcp", "runtime-observe", "unknown"]
+    },
+    "observationId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "capturedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "platform": {
+      "type": "string",
+      "minLength": 1
+    },
+    "envId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "shop": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shopId": {
+          "type": "string"
+        }
+      }
+    },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pageKey", "title", "urlPath"],
+      "properties": {
+        "pageKey": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "urlPath": {
+          "type": "string"
+        }
+      }
+    },
+    "graph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "graphPath",
+        "matchedNodeId",
+        "matchConfidence",
+        "routeNodeId",
+        "routeReached",
+        "sourceReady",
+        "graphVerified",
+        "missingSourceLandmarks"
+      ],
+      "properties": {
+        "graphPath": {
+          "type": ["string", "null"]
+        },
+        "matchedNodeId": {
+          "type": ["string", "null"]
+        },
+        "matchConfidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "routeNodeId": {
+          "type": ["string", "null"]
+        },
+        "routeReached": {
+          "type": "boolean"
+        },
+        "sourceReady": {
+          "type": "boolean"
+        },
+        "graphVerified": {
+          "type": "boolean"
+        },
+        "missingSourceLandmarks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cache": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["cacheKey", "cacheType", "pageKey", "metrics", "tabCounts"],
+      "properties": {
+        "cacheKey": {
+          "type": "string"
+        },
+        "cacheType": {
+          "type": "string",
+          "enum": ["observation", "summary", "rows", "derived", "overview"]
+        },
+        "pageKey": {
+          "type": "string"
+        },
+        "metrics": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "tabCounts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "visibleRowCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "failure": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "layer": {
+          "type": "string",
+          "enum": ["configuration", "model/orchestration", "page/context", "tool/runtime", "safety/policy"]
+        },
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "recoveryHint": {
+          "type": "string"
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "nativeTools", "toolCallIds", "model", "provider", "warning"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["page_graph_preflight", "runtime_observe"]
+        },
+        "nativeTools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "toolCallIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "model": {
+          "type": ["string", "null"]
+        },
+        "provider": {
+          "type": ["string", "null"]
+        },
+        "warning": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "redaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["not_applied", "applied", "not_needed"]
+        },
+        "policyId": {
+          "type": "string"
+        },
+        "maskedKinds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
