@@ -69,3 +69,59 @@ test('browseros shop manager isolates the BrowserOS OAuth callback port per shop
     rmSync(rootDir, { recursive: true, force: true });
   }
 });
+
+test('browseros shop manager derives OAuth callback ports from explicit server ports', () => {
+  const rootDir = makeTempRoot('browseros-shop-manager-explicit-oauth-');
+  const fake = makeFakeServer(rootDir);
+  const statePath = path.join(rootDir, 'manager', 'state.json');
+
+  try {
+    const state = loadManagerState(statePath);
+    const shopA = upsertShopEnvironment(state, 'pdd-shop-a', {
+      serverCommand: fake.serverCommand,
+      resourcesDir: fake.resourcesDir,
+      cdpPort: 9102,
+      serverPort: 9201,
+      extensionPort: 9301,
+    });
+    const shopB = upsertShopEnvironment(state, 'pdd-shop-b', {
+      serverCommand: fake.serverCommand,
+      resourcesDir: fake.resourcesDir,
+      cdpPort: 9103,
+      serverPort: 9202,
+      extensionPort: 9302,
+    });
+
+    assert.equal(shopA.ports.oauthCallback, 9401);
+    assert.equal(shopB.ports.oauthCallback, 9402);
+  } finally {
+    rmSync(rootDir, { recursive: true, force: true });
+  }
+});
+
+test('browseros shop manager repairs default OAuth callback on non-default server ports', () => {
+  const rootDir = makeTempRoot('browseros-shop-manager-repair-oauth-');
+  const fake = makeFakeServer(rootDir);
+  const statePath = path.join(rootDir, 'manager', 'state.json');
+
+  try {
+    const state = loadManagerState(statePath);
+    const existing = upsertShopEnvironment(state, 'pdd-shop-b', {
+      serverCommand: fake.serverCommand,
+      resourcesDir: fake.resourcesDir,
+      cdpPort: 9103,
+      serverPort: 9202,
+      extensionPort: 9302,
+    });
+    state.shops[existing.envId].ports.oauthCallback = 9401;
+
+    const repaired = upsertShopEnvironment(state, 'pdd-shop-b', {
+      serverCommand: fake.serverCommand,
+      resourcesDir: fake.resourcesDir,
+    });
+
+    assert.equal(repaired.ports.oauthCallback, 9402);
+  } finally {
+    rmSync(rootDir, { recursive: true, force: true });
+  }
+});

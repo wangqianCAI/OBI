@@ -79,6 +79,8 @@ const DEFAULT_PORTS = {
 };
 
 const BROWSEROS_SERVER_OAUTH_CALLBACK_MARKER = 'var VF = 1455;';
+const DEFAULT_STARTUP_TIMEOUT_MS = 65_000;
+const DEFAULT_HEALTH_CHECK_INTERVAL_MS = 500;
 
 const STATE_VERSION = 1;
 const LOGIN_STATE_STATUSES = new Set([
@@ -224,8 +226,8 @@ export function createEmptyState(options = {}) {
       baseServerPort: DEFAULT_PORTS.server,
       baseExtensionPort: DEFAULT_PORTS.extension,
       baseOAuthCallbackPort: DEFAULT_PORTS.oauthCallback,
-      startupTimeoutMs: 30_000,
-      healthCheckIntervalMs: 500,
+      startupTimeoutMs: DEFAULT_STARTUP_TIMEOUT_MS,
+      healthCheckIntervalMs: DEFAULT_HEALTH_CHECK_INTERVAL_MS,
     },
     detected: {},
     shops: {},
@@ -582,11 +584,14 @@ function allocatePorts(state, options = {}) {
     explicit.extension !== undefined ||
     explicit.oauthCallback !== undefined
   ) {
-    return {
+    const candidate = {
       cdp: explicit.cdp ?? base.cdp,
       server: explicit.server ?? base.server,
       extension: explicit.extension ?? base.extension,
-      oauthCallback: explicit.oauthCallback ?? base.oauthCallback,
+    };
+    return {
+      ...candidate,
+      oauthCallback: explicit.oauthCallback ?? deriveOAuthCallbackPort(candidate),
     };
   }
 
@@ -627,12 +632,27 @@ function normalizeShopPorts(ports) {
     server: readPort(ports.server, 'serverPort'),
     extension: readPort(ports.extension, 'extensionPort'),
   };
+  const oauthCallback = maybeReadPort(ports.oauthCallback, 'oauthCallbackPort');
+  const derivedOAuthCallback = deriveOAuthCallbackPort(normalized);
   return {
     ...normalized,
     oauthCallback:
-      maybeReadPort(ports.oauthCallback, 'oauthCallbackPort') ??
-      deriveOAuthCallbackPort(normalized),
+      oauthCallback === DEFAULT_PORTS.oauthCallback && normalized.server !== DEFAULT_PORTS.server
+        ? derivedOAuthCallback
+        : (oauthCallback ?? derivedOAuthCallback),
   };
+}
+
+function startupTimeoutMs(defaults) {
+  const value = Number(defaults?.startupTimeoutMs);
+  return Number.isFinite(value) && value > 0
+    ? Math.max(value, DEFAULT_STARTUP_TIMEOUT_MS)
+    : DEFAULT_STARTUP_TIMEOUT_MS;
+}
+
+function healthCheckIntervalMs(defaults) {
+  const value = Number(defaults?.healthCheckIntervalMs);
+  return Number.isFinite(value) && value > 0 ? value : DEFAULT_HEALTH_CHECK_INTERVAL_MS;
 }
 
 function getShopPaths(state, envId) {
@@ -1088,8 +1108,8 @@ export async function startShopEnvironment(statePath, envIdInput, options = {}) 
   shop.ports = normalizeShopPorts(shop.ports);
   ensureShopDirectories(shop);
 
-  const timeoutMs = options.timeoutMs ?? state.defaults.startupTimeoutMs ?? 30_000;
-  const intervalMs = options.intervalMs ?? state.defaults.healthCheckIntervalMs ?? 500;
+  const timeoutMs = options.timeoutMs ?? startupTimeoutMs(state.defaults);
+  const intervalMs = options.intervalMs ?? healthCheckIntervalMs(state.defaults);
   let runtime = await probeShopRuntime(shop);
 
   if (runtime.health.ok) {
@@ -1420,8 +1440,8 @@ export function createBrowserOSPluginConfig(state, options = {}) {
         startCommand: nodeCommand,
         startArgs: [scriptPath, 'start', shop.envId, '--state', statePath, '--json'],
         workingDir: pluginRoot,
-        startupTimeoutMs: state.defaults.startupTimeoutMs ?? 30_000,
-        healthCheckIntervalMs: state.defaults.healthCheckIntervalMs ?? 500,
+        startupTimeoutMs: startupTimeoutMs(state.defaults),
+        healthCheckIntervalMs: healthCheckIntervalMs(state.defaults),
       },
       profileDir: shop.paths.profileDir,
       downloadsDir: shop.paths.downloadsDir,

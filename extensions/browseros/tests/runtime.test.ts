@@ -1052,7 +1052,7 @@ console.log(JSON.stringify({
             startCommand: process.execPath,
             startArgs: [managerScript, 'start', 'shop-a', '--state', managerStatePath, '--json'],
             workingDir: managerRoot,
-            startupTimeoutMs: 30_000,
+            startupTimeoutMs: 65_000,
             healthCheckIntervalMs: 500,
           },
           metadata: {
@@ -1400,7 +1400,7 @@ console.log(JSON.stringify({
           startCommand: process.execPath,
           startArgs: [managerScript, 'start', 'shop-a', '--state', managerStatePath, '--json'],
           workingDir: managerRoot,
-          startupTimeoutMs: 30_000,
+          startupTimeoutMs: 65_000,
           healthCheckIntervalMs: 500,
         },
         metadata: {
