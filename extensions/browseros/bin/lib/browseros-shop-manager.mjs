@@ -948,7 +948,7 @@ function spawnDetached(command, args, options = {}) {
         ...(options.env ?? {}),
       },
       stdio: ['ignore', stdout, stderr],
-      windowsHide: true,
+      windowsHide: options.windowsHide ?? true,
     });
     child.unref();
     return child.pid;
@@ -1134,6 +1134,7 @@ export async function startShopEnvironment(statePath, envIdInput, options = {}) 
     const pid = spawnDetached(launch.command, launch.args, {
       ...getBrowserLogPaths(shop),
       cwd: launch.cwd,
+      windowsHide: false,
     });
     shop.pid = {
       ...(shop.pid ?? {}),
