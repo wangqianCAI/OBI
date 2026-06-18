@@ -1,0 +1,1018 @@
+{
+  "id": "browseros",
+  "enabledByDefault": true,
+  "activation": {
+    "onStartup": false,
+    "onConfigPaths": ["plugins.entries.browseros.config"]
+  },
+  "contracts": {
+    "tools": [
+      "browseros",
+      "browseros_get_attachment_paths",
+      "browseros_list_pages",
+      "browseros_get_active_page",
+      "browseros_navigate_page",
+      "browseros_new_page",
+      "browseros_take_snapshot",
+      "browseros_take_screenshot",
+      "browseros_search_dom",
+      "browseros_evaluate_script",
+      "browseros_click",
+      "browseros_fill",
+      "browseros_check",
+      "browseros_select_option",
+      "browseros_press_key",
+      "browseros_scroll",
+      "browseros_upload_file",
+      "browseros_create_window"
+    ]
+  },
+  "commandAliases": [
+    {
+      "name": "browseros"
+    }
+  ],
+  "uiHints": {
+    "mcpUrl": {
+      "label": "BrowserOS MCP URL",
+      "placeholder": "http://127.0.0.1:9100/mcp"
+    },
+    "lifecycle": {
+      "label": "BrowserOS Lifecycle Manager",
+      "advanced": true
+    },
+    "allowlist": {
+      "label": "Allowed BrowserOS Tools",
+      "advanced": true
+    },
+    "denylist": {
+      "label": "Denied BrowserOS Tools",
+      "advanced": true
+    },
+    "timeoutMs": {
+      "label": "BrowserOS MCP Timeout",
+      "advanced": true
+    },
+    "enabled": {
+      "label": "BrowserOS Environment Enabled",
+      "advanced": true
+    },
+    "displayName": {
+      "label": "Controlled Shop Display Name",
+      "advanced": true
+    },
+    "platform": {
+      "label": "Shop Platform",
+      "advanced": true
+    },
+    "loginUrl": {
+      "label": "Shop Login URL",
+      "advanced": true
+    },
+    "homeUrl": {
+      "label": "Shop Home URL",
+      "advanced": true
+    },
+    "loggedInUrlPattern": {
+      "label": "Logged-in URL Pattern",
+      "advanced": true
+    },
+    "loggedInTitlePattern": {
+      "label": "Logged-in Title Pattern",
+      "advanced": true
+    },
+    "loggedInSelector": {
+      "label": "Logged-in DOM Selector",
+      "advanced": true
+    },
+    "loginState": {
+      "label": "Shop Login State",
+      "advanced": true
+    },
+    "pageGraphEvidence": {
+      "label": "RouteGraph Assist",
+      "advanced": true
+    },
+    "shopId": {
+      "label": "Shop ID",
+      "advanced": true
+    },
+    "accountId": {
+      "label": "Account ID",
+      "advanced": true
+    },
+    "proxyId": {
+      "label": "Proxy ID",
+      "advanced": true
+    },
+    "acl": {
+      "label": "BrowserOS Environment ACL",
+      "advanced": true
+    },
+    "defaultEnvId": {
+      "label": "Default BrowserOS Environment",
+      "advanced": true
+    },
+    "environments": {
+      "label": "BrowserOS Environments",
+      "advanced": true
+    }
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "enabled": {
+        "type": "boolean",
+        "description": "Whether this BrowserOS environment can receive tool calls. Defaults to true."
+      },
+      "displayName": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Unique user-facing controlled shop name shown before every shop-affecting operation."
+      },
+      "mcpUrl": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^https?://",
+        "description": "BrowserOS MCP streamable HTTP endpoint URL for this environment. Optional when lifecycle.serverPort can derive the endpoint."
+      },
+      "lifecycle": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the plugin should ensure this BrowserOS endpoint before MCP calls. Defaults to true when lifecycle is configured."
+          },
+          "protocol": {
+            "type": "string",
+            "enum": ["http", "https"],
+            "description": "Protocol used to derive the BrowserOS MCP and health URLs. Defaults to http."
+          },
+          "host": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Host used to derive BrowserOS MCP and health URLs. Defaults to 127.0.0.1."
+          },
+          "serverPort": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535,
+            "description": "BrowserOS MCP server port for this shop environment."
+          },
+          "mcpPath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "MCP endpoint path on the BrowserOS server. Defaults to /mcp."
+          },
+          "healthPath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Health endpoint path on the BrowserOS server. Defaults to /health."
+          },
+          "startCommand": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Command used by the plugin to start this BrowserOS environment when its health endpoint is not ready."
+          },
+          "startArgs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to startCommand. Use explicit args instead of shell-joined command strings."
+          },
+          "workingDir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional working directory for startCommand."
+          },
+          "env": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Extra environment variables passed to startCommand."
+          },
+          "startupTimeoutMs": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum time to wait for BrowserOS health after startCommand runs."
+          },
+          "healthCheckIntervalMs": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Polling interval while waiting for BrowserOS health."
+          }
+        },
+        "description": "Controlled BrowserOS lifecycle manager settings. When present, users can bind shops to profile/proxy/port data instead of hand-writing every mcpUrl."
+      },
+      "allowlist": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "enum": [
+            "list_pages",
+            "get_active_page",
+            "navigate_page",
+            "new_page",
+            "new_hidden_page",
+            "show_page",
+            "close_page",
+            "move_page",
+            "get_page_content",
+            "get_page_links",
+            "take_snapshot",
+            "take_screenshot",
+            "take_enhanced_snapshot",
+            "get_dom",
+            "search_dom",
+            "evaluate_script",
+            "get_console_logs",
+            "click",
+            "click_at",
+            "hover_at",
+            "type_at",
+            "drag_at",
+            "hover",
+            "focus",
+            "fill",
+            "clear",
+            "check",
+            "uncheck",
+            "select_option",
+            "press_key",
+            "drag",
+            "scroll",
+            "upload_file",
+            "handle_dialog",
+            "save_pdf",
+            "save_screenshot",
+            "download_file",
+            "list_windows",
+            "create_window",
+            "create_hidden_window",
+            "close_window",
+            "activate_window",
+            "list_tab_groups",
+            "group_tabs",
+            "update_tab_group",
+            "ungroup_tabs",
+            "close_tab_group",
+            "get_bookmarks",
+            "search_bookmarks",
+            "create_bookmark",
+            "remove_bookmark",
+            "update_bookmark",
+            "move_bookmark",
+            "search_history",
+            "get_recent_history",
+            "delete_history_url",
+            "delete_history_range"
+          ]
+        },
+        "description": "BrowserOS native tool names allowed for this environment. When empty or omitted, only read-only tools are available."
+      },
+      "denylist": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "enum": [
+            "list_pages",
+            "get_active_page",
+            "navigate_page",
+            "new_page",
+            "new_hidden_page",
+            "show_page",
+            "close_page",
+            "move_page",
+            "get_page_content",
+            "get_page_links",
+            "take_snapshot",
+            "take_screenshot",
+            "take_enhanced_snapshot",
+            "get_dom",
+            "search_dom",
+            "evaluate_script",
+            "get_console_logs",
+            "click",
+            "click_at",
+            "hover_at",
+            "type_at",
+            "drag_at",
+            "hover",
+            "focus",
+            "fill",
+            "clear",
+            "check",
+            "uncheck",
+            "select_option",
+            "press_key",
+            "drag",
+            "scroll",
+            "upload_file",
+            "handle_dialog",
+            "save_pdf",
+            "save_screenshot",
+            "download_file",
+            "list_windows",
+            "create_window",
+            "create_hidden_window",
+            "close_window",
+            "activate_window",
+            "list_tab_groups",
+            "group_tabs",
+            "update_tab_group",
+            "ungroup_tabs",
+            "close_tab_group",
+            "get_bookmarks",
+            "search_bookmarks",
+            "create_bookmark",
+            "remove_bookmark",
+            "update_bookmark",
+            "move_bookmark",
+            "search_history",
+            "get_recent_history",
+            "delete_history_url",
+            "delete_history_range"
+          ]
+        },
+        "description": "BrowserOS native tool names denied before allowlist checks."
+      },
+      "acl": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Stable ACL rule id used in audit details."
+            },
+            "effect": {
+              "type": "string",
+              "enum": ["allow", "deny"],
+              "description": "ACL effect. Deny rules block matching tool calls."
+            },
+            "toolName": {
+              "type": "string",
+              "enum": [
+                "list_pages",
+                "get_active_page",
+                "navigate_page",
+                "new_page",
+                "new_hidden_page",
+                "show_page",
+                "close_page",
+                "move_page",
+                "get_page_content",
+                "get_page_links",
+                "take_snapshot",
+                "take_screenshot",
+                "take_enhanced_snapshot",
+                "get_dom",
+                "search_dom",
+                "evaluate_script",
+                "get_console_logs",
+                "click",
+                "click_at",
+                "hover_at",
+                "type_at",
+                "drag_at",
+                "hover",
+                "focus",
+                "fill",
+                "clear",
+                "check",
+                "uncheck",
+                "select_option",
+                "press_key",
+                "drag",
+                "scroll",
+                "upload_file",
+                "handle_dialog",
+                "save_pdf",
+                "save_screenshot",
+                "download_file",
+                "list_windows",
+                "create_window",
+                "create_hidden_window",
+                "close_window",
+                "activate_window",
+                "list_tab_groups",
+                "group_tabs",
+                "update_tab_group",
+                "ungroup_tabs",
+                "close_tab_group",
+                "get_bookmarks",
+                "search_bookmarks",
+                "create_bookmark",
+                "remove_bookmark",
+                "update_bookmark",
+                "move_bookmark",
+                "search_history",
+                "get_recent_history",
+                "delete_history_url",
+                "delete_history_range"
+              ],
+              "description": "Optional BrowserOS native tool name matched by this rule."
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Human-readable ACL rule note."
+            }
+          },
+          "required": ["id", "effect"]
+        },
+        "description": "Environment-level ACL rules evaluated after allowlist/denylist. Deny rules can block tools such as evaluate_script, upload_file, or download_file for a specific shop/account."
+      },
+      "timeoutMs": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "Per BrowserOS MCP call timeout in milliseconds."
+      },
+      "profileDir": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Browser profile or user data directory associated with this environment."
+      },
+      "downloadsDir": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Downloads directory associated with this environment."
+      },
+      "uploadsDir": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Uploads/resources directory associated with this environment."
+      },
+      "proxy": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Proxy descriptor associated with this environment."
+      },
+      "timezone": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Timezone associated with this environment."
+      },
+      "locale": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Locale associated with this environment."
+      },
+      "userAgent": {
+        "type": "string",
+        "minLength": 1,
+        "description": "User agent associated with this environment."
+      },
+      "platform": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Business platform id, such as pinduoduo or tiktok, used to route first-run and recurring shop tasks."
+      },
+      "loginUrl": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^https?://",
+        "description": "Backend login URL for this shop environment. Used by the shop manager to open the first-run login flow."
+      },
+      "homeUrl": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^https?://",
+        "description": "Backend home, dashboard, or product-list URL to open after this shop environment is ready."
+      },
+      "loggedInUrlPattern": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Optional regular expression pattern that identifies logged-in backend URLs."
+      },
+      "loggedInTitlePattern": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Optional regular expression pattern that identifies logged-in page titles."
+      },
+      "loggedInSelector": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Optional DOM selector that identifies a logged-in backend page. The plugin does not store credentials."
+      },
+      "loginState": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "Manager-recorded login readiness state, such as waiting-for-user, ready, expired, or login-required."
+      },
+      "pageGraphEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Opt-in PageGraph runtime evidence flag. Defaults to false and never changes BrowserOS tool behavior."
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["observe-only"],
+            "description": "Only observe-only metadata attachment is supported."
+          },
+          "skillId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional skill id hint for the PageGraph evidence provider."
+          },
+          "skillDir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional skill directory hint for the PageGraph evidence provider."
+          },
+          "graphPath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional graph path hint for the PageGraph evidence provider."
+          }
+        },
+        "description": "Default-off PageGraph metadata attachment. When enabled, observation tools may include safe pageGraphEvidence and optional routeMap metadata, and must fail open."
+      },
+      "shopId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Business shop id bound to this BrowserOS environment."
+      },
+      "accountId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Business account id bound to this BrowserOS environment."
+      },
+      "proxyId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Proxy identity bound to this BrowserOS environment."
+      },
+      "metadata": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "Opaque environment metadata such as platform, shopId, accountId, or proxyId."
+      },
+      "defaultEnvId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Default BrowserOS environment id used when a tool call omits envId. Defaults to \"browseros\"."
+      },
+      "environments": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Whether this BrowserOS environment can receive tool calls. Defaults to true."
+            },
+            "displayName": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Unique user-facing controlled shop name shown before every shop-affecting operation."
+            },
+            "mcpUrl": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^https?://",
+              "description": "BrowserOS MCP streamable HTTP endpoint URL for this environment. Optional when lifecycle.serverPort can derive the endpoint."
+            },
+            "lifecycle": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Whether the plugin should ensure this BrowserOS endpoint before MCP calls. Defaults to true when lifecycle is configured."
+                },
+                "protocol": {
+                  "type": "string",
+                  "enum": ["http", "https"],
+                  "description": "Protocol used to derive the BrowserOS MCP and health URLs. Defaults to http."
+                },
+                "host": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Host used to derive BrowserOS MCP and health URLs. Defaults to 127.0.0.1."
+                },
+                "serverPort": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 65535,
+                  "description": "BrowserOS MCP server port for this shop environment."
+                },
+                "mcpPath": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "MCP endpoint path on the BrowserOS server. Defaults to /mcp."
+                },
+                "healthPath": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Health endpoint path on the BrowserOS server. Defaults to /health."
+                },
+                "startCommand": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Command used by the plugin to start this BrowserOS environment when its health endpoint is not ready."
+                },
+                "startArgs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Arguments passed to startCommand. Use explicit args instead of shell-joined command strings."
+                },
+                "workingDir": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Optional working directory for startCommand."
+                },
+                "env": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "description": "Extra environment variables passed to startCommand."
+                },
+                "startupTimeoutMs": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Maximum time to wait for BrowserOS health after startCommand runs."
+                },
+                "healthCheckIntervalMs": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Polling interval while waiting for BrowserOS health."
+                }
+              },
+              "description": "Controlled BrowserOS lifecycle manager settings. When present, users can bind shops to profile/proxy/port data instead of hand-writing every mcpUrl."
+            },
+            "allowlist": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "list_pages",
+                  "get_active_page",
+                  "navigate_page",
+                  "new_page",
+                  "new_hidden_page",
+                  "show_page",
+                  "close_page",
+                  "move_page",
+                  "get_page_content",
+                  "get_page_links",
+                  "take_snapshot",
+                  "take_screenshot",
+                  "take_enhanced_snapshot",
+                  "get_dom",
+                  "search_dom",
+                  "evaluate_script",
+                  "get_console_logs",
+                  "click",
+                  "click_at",
+                  "hover_at",
+                  "type_at",
+                  "drag_at",
+                  "hover",
+                  "focus",
+                  "fill",
+                  "clear",
+                  "check",
+                  "uncheck",
+                  "select_option",
+                  "press_key",
+                  "drag",
+                  "scroll",
+                  "upload_file",
+                  "handle_dialog",
+                  "save_pdf",
+                  "save_screenshot",
+                  "download_file",
+                  "list_windows",
+                  "create_window",
+                  "create_hidden_window",
+                  "close_window",
+                  "activate_window",
+                  "list_tab_groups",
+                  "group_tabs",
+                  "update_tab_group",
+                  "ungroup_tabs",
+                  "close_tab_group",
+                  "get_bookmarks",
+                  "search_bookmarks",
+                  "create_bookmark",
+                  "remove_bookmark",
+                  "update_bookmark",
+                  "move_bookmark",
+                  "search_history",
+                  "get_recent_history",
+                  "delete_history_url",
+                  "delete_history_range"
+                ]
+              },
+              "description": "BrowserOS native tool names allowed for this environment. When empty or omitted, only read-only tools are available."
+            },
+            "denylist": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "list_pages",
+                  "get_active_page",
+                  "navigate_page",
+                  "new_page",
+                  "new_hidden_page",
+                  "show_page",
+                  "close_page",
+                  "move_page",
+                  "get_page_content",
+                  "get_page_links",
+                  "take_snapshot",
+                  "take_screenshot",
+                  "take_enhanced_snapshot",
+                  "get_dom",
+                  "search_dom",
+                  "evaluate_script",
+                  "get_console_logs",
+                  "click",
+                  "click_at",
+                  "hover_at",
+                  "type_at",
+                  "drag_at",
+                  "hover",
+                  "focus",
+                  "fill",
+                  "clear",
+                  "check",
+                  "uncheck",
+                  "select_option",
+                  "press_key",
+                  "drag",
+                  "scroll",
+                  "upload_file",
+                  "handle_dialog",
+                  "save_pdf",
+                  "save_screenshot",
+                  "download_file",
+                  "list_windows",
+                  "create_window",
+                  "create_hidden_window",
+                  "close_window",
+                  "activate_window",
+                  "list_tab_groups",
+                  "group_tabs",
+                  "update_tab_group",
+                  "ungroup_tabs",
+                  "close_tab_group",
+                  "get_bookmarks",
+                  "search_bookmarks",
+                  "create_bookmark",
+                  "remove_bookmark",
+                  "update_bookmark",
+                  "move_bookmark",
+                  "search_history",
+                  "get_recent_history",
+                  "delete_history_url",
+                  "delete_history_range"
+                ]
+              },
+              "description": "BrowserOS native tool names denied before allowlist checks."
+            },
+            "acl": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Stable ACL rule id used in audit details."
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": ["allow", "deny"],
+                    "description": "ACL effect. Deny rules block matching tool calls."
+                  },
+                  "toolName": {
+                    "type": "string",
+                    "enum": [
+                      "list_pages",
+                      "get_active_page",
+                      "navigate_page",
+                      "new_page",
+                      "new_hidden_page",
+                      "show_page",
+                      "close_page",
+                      "move_page",
+                      "get_page_content",
+                      "get_page_links",
+                      "take_snapshot",
+                      "take_screenshot",
+                      "take_enhanced_snapshot",
+                      "get_dom",
+                      "search_dom",
+                      "evaluate_script",
+                      "get_console_logs",
+                      "click",
+                      "click_at",
+                      "hover_at",
+                      "type_at",
+                      "drag_at",
+                      "hover",
+                      "focus",
+                      "fill",
+                      "clear",
+                      "check",
+                      "uncheck",
+                      "select_option",
+                      "press_key",
+                      "drag",
+                      "scroll",
+                      "upload_file",
+                      "handle_dialog",
+                      "save_pdf",
+                      "save_screenshot",
+                      "download_file",
+                      "list_windows",
+                      "create_window",
+                      "create_hidden_window",
+                      "close_window",
+                      "activate_window",
+                      "list_tab_groups",
+                      "group_tabs",
+                      "update_tab_group",
+                      "ungroup_tabs",
+                      "close_tab_group",
+                      "get_bookmarks",
+                      "search_bookmarks",
+                      "create_bookmark",
+                      "remove_bookmark",
+                      "update_bookmark",
+                      "move_bookmark",
+                      "search_history",
+                      "get_recent_history",
+                      "delete_history_url",
+                      "delete_history_range"
+                    ],
+                    "description": "Optional BrowserOS native tool name matched by this rule."
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Human-readable ACL rule note."
+                  }
+                },
+                "required": ["id", "effect"]
+              },
+              "description": "Environment-level ACL rules evaluated after allowlist/denylist. Deny rules can block tools such as evaluate_script, upload_file, or download_file for a specific shop/account."
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Per BrowserOS MCP call timeout in milliseconds."
+            },
+            "profileDir": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Browser profile or user data directory associated with this environment."
+            },
+            "downloadsDir": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Downloads directory associated with this environment."
+            },
+            "uploadsDir": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Uploads/resources directory associated with this environment."
+            },
+            "proxy": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Proxy descriptor associated with this environment."
+            },
+            "timezone": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Timezone associated with this environment."
+            },
+            "locale": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Locale associated with this environment."
+            },
+            "userAgent": {
+              "type": "string",
+              "minLength": 1,
+              "description": "User agent associated with this environment."
+            },
+            "platform": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Business platform id, such as pinduoduo or tiktok, used to route first-run and recurring shop tasks."
+            },
+            "loginUrl": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^https?://",
+              "description": "Backend login URL for this shop environment. Used by the shop manager to open the first-run login flow."
+            },
+            "homeUrl": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^https?://",
+              "description": "Backend home, dashboard, or product-list URL to open after this shop environment is ready."
+            },
+            "loggedInUrlPattern": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Optional regular expression pattern that identifies logged-in backend URLs."
+            },
+            "loggedInTitlePattern": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Optional regular expression pattern that identifies logged-in page titles."
+            },
+            "loggedInSelector": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Optional DOM selector that identifies a logged-in backend page. The plugin does not store credentials."
+            },
+            "loginState": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "Manager-recorded login readiness state, such as waiting-for-user, ready, expired, or login-required."
+            },
+            "pageGraphEvidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Opt-in PageGraph runtime evidence flag. Defaults to false and never changes BrowserOS tool behavior."
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": ["observe-only"],
+                  "description": "Only observe-only metadata attachment is supported."
+                },
+                "skillId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Optional skill id hint for the PageGraph evidence provider."
+                },
+                "skillDir": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Optional skill directory hint for the PageGraph evidence provider."
+                },
+                "graphPath": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Optional graph path hint for the PageGraph evidence provider."
+                }
+              },
+              "description": "Default-off PageGraph metadata attachment. When enabled, observation tools may include safe pageGraphEvidence and optional routeMap metadata, and must fail open."
+            },
+            "shopId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Business shop id bound to this BrowserOS environment."
+            },
+            "accountId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Business account id bound to this BrowserOS environment."
+            },
+            "proxyId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Proxy identity bound to this BrowserOS environment."
+            },
+            "metadata": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "Opaque environment metadata such as platform, shopId, accountId, or proxyId."
+            }
+          }
+        },
+        "description": "Optional environment table keyed by envId. Each entry can override mcpUrl, policy, timeout, profile, directories, platform login metadata, proxy, locale, timezone, userAgent, and metadata."
+      }
+    }
+  }
+}

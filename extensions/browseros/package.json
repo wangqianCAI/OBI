@@ -1,0 +1,57 @@
+{
+  "name": "@openclaw/browseros-extension",
+  "version": "2026.5.14-beta.1",
+  "description": "OpenClaw BrowserOS MCP automation plugin",
+  "type": "module",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./manifest": "./openclaw.plugin.json",
+    "./openclaw.plugin.json": "./openclaw.plugin.json"
+  },
+  "files": [
+    "README.md",
+    "MIGRATION.md",
+    "bin",
+    "index.ts",
+    "openclaw.plugin.json",
+    "package.json",
+    "tsconfig.json",
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.29.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.5.12-beta.1"
+  },
+  "peerDependenciesMeta": {
+    "openclaw": {
+      "optional": true
+    }
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "build": {
+      "staticAssets": [
+        {
+          "source": "./bin/browseros-shop-manager.mjs",
+          "output": "bin/browseros-shop-manager.mjs"
+        },
+        {
+          "source": "./bin/lib/browseros-shop-manager.mjs",
+          "output": "bin/lib/browseros-shop-manager.mjs"
+        }
+      ]
+    }
+  }
+}
