@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   closeSync,
   copyFileSync,
   existsSync,
@@ -7,6 +8,8 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  renameSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir, platform } from 'node:os';
@@ -72,7 +75,10 @@ const DEFAULT_PORTS = {
   cdp: 9102,
   server: 9201,
   extension: 9301,
+  oauthCallback: 9401,
 };
+
+const BROWSEROS_SERVER_OAUTH_CALLBACK_MARKER = 'var VF = 1455;';
 
 const STATE_VERSION = 1;
 const LOGIN_STATE_STATUSES = new Set([
@@ -217,6 +223,7 @@ export function createEmptyState(options = {}) {
       baseCdpPort: DEFAULT_PORTS.cdp,
       baseServerPort: DEFAULT_PORTS.server,
       baseExtensionPort: DEFAULT_PORTS.extension,
+      baseOAuthCallbackPort: DEFAULT_PORTS.oauthCallback,
       startupTimeoutMs: 30_000,
       healthCheckIntervalMs: 500,
     },
@@ -555,6 +562,7 @@ function allocatePorts(state, options = {}) {
     cdp: maybeReadPort(options.cdpPort, 'cdpPort'),
     server: maybeReadPort(options.serverPort, 'serverPort'),
     extension: maybeReadPort(options.extensionPort, 'extensionPort'),
+    oauthCallback: maybeReadPort(options.oauthCallbackPort, 'oauthCallbackPort'),
   };
 
   const defaults = isRecord(state.defaults) ? state.defaults : {};
@@ -562,17 +570,23 @@ function allocatePorts(state, options = {}) {
     cdp: readPort(defaults.baseCdpPort ?? DEFAULT_PORTS.cdp, 'baseCdpPort'),
     server: readPort(defaults.baseServerPort ?? DEFAULT_PORTS.server, 'baseServerPort'),
     extension: readPort(defaults.baseExtensionPort ?? DEFAULT_PORTS.extension, 'baseExtensionPort'),
+    oauthCallback: readPort(
+      defaults.baseOAuthCallbackPort ?? DEFAULT_PORTS.oauthCallback,
+      'baseOAuthCallbackPort',
+    ),
   };
 
   if (
     explicit.cdp !== undefined ||
     explicit.server !== undefined ||
-    explicit.extension !== undefined
+    explicit.extension !== undefined ||
+    explicit.oauthCallback !== undefined
   ) {
     return {
       cdp: explicit.cdp ?? base.cdp,
       server: explicit.server ?? base.server,
       extension: explicit.extension ?? base.extension,
+      oauthCallback: explicit.oauthCallback ?? base.oauthCallback,
     };
   }
 
@@ -582,17 +596,43 @@ function allocatePorts(state, options = {}) {
       cdp: base.cdp + offset,
       server: base.server + offset,
       extension: base.extension + offset,
+      oauthCallback: base.oauthCallback + offset,
     };
     if (
       !taken.has(candidate.cdp) &&
       !taken.has(candidate.server) &&
-      !taken.has(candidate.extension)
+      !taken.has(candidate.extension) &&
+      !taken.has(candidate.oauthCallback)
     ) {
       return candidate;
     }
   }
 
-  throw new Error('Could not allocate a free BrowserOS port triplet from manager state');
+  throw new Error('Could not allocate a free BrowserOS port set from manager state');
+}
+
+function deriveOAuthCallbackPort(ports) {
+  const serverPort = readPort(ports.server, 'serverPort');
+  const offset = serverPort - DEFAULT_PORTS.server;
+  const candidate = DEFAULT_PORTS.oauthCallback + offset;
+  if (Number.isInteger(candidate) && candidate >= 1024 && candidate <= 9999) {
+    return candidate;
+  }
+  return DEFAULT_PORTS.oauthCallback;
+}
+
+function normalizeShopPorts(ports) {
+  const normalized = {
+    cdp: readPort(ports.cdp, 'cdpPort'),
+    server: readPort(ports.server, 'serverPort'),
+    extension: readPort(ports.extension, 'extensionPort'),
+  };
+  return {
+    ...normalized,
+    oauthCallback:
+      maybeReadPort(ports.oauthCallback, 'oauthCallbackPort') ??
+      deriveOAuthCallbackPort(normalized),
+  };
 }
 
 function getShopPaths(state, envId) {
@@ -642,7 +682,7 @@ export function upsertShopEnvironment(state, envIdInput, options = {}) {
   const existing = isRecord(state.shops?.[envId]) ? state.shops[envId] : undefined;
   const detected = detectBrowserOSInstall(options);
   const createdAt = existing?.createdAt ?? nowIso(options.now ?? new Date());
-  const ports = existing?.ports ?? allocatePorts(state, options);
+  const ports = normalizeShopPorts(existing?.ports ?? allocatePorts(state, options));
   const paths = existing?.paths ?? getShopPaths(state, envId);
   const resourcesDir =
     readOptionalString(options.resourcesDir) ??
@@ -775,6 +815,7 @@ function writeShopServerConfig(shop) {
     ports: {
       cdp: shop.ports.cdp,
       extension: shop.ports.extension,
+      oauthCallback: shop.ports.oauthCallback,
       server: shop.ports.server,
     },
   };
@@ -791,8 +832,9 @@ export function createServerLaunch(shop) {
     throw new Error(`BrowserOS resourcesDir is not configured for ${shop.envId}`);
   }
 
+  const isolatedServerCommand = prepareIsolatedServerCommand(shop, serverCommand);
   const configPath = writeShopServerConfig(shop);
-  const capabilities = getServerCommandCapabilities(serverCommand);
+  const capabilities = getServerCommandCapabilities(isolatedServerCommand);
   const args = [
     `--config=${configPath}`,
     `--cdp-port=${shop.ports.cdp}`,
@@ -805,11 +847,12 @@ export function createServerLaunch(shop) {
   ];
 
   return {
-    command: serverCommand,
+    command: isolatedServerCommand,
     args,
     cwd: shop.paths.executionDir,
     env: {
       BROWSEROS_CDP_PORT: String(shop.ports.cdp),
+      BROWSEROS_OAUTH_CALLBACK_PORT: String(shop.ports.oauthCallback),
       BROWSEROS_DISABLE_OAUTH: 'true',
       BROWSEROS_DISABLE_OPENCLAW_AUTO_START: 'true',
       BROWSEROS_SERVER_PORT: String(shop.ports.server),
@@ -817,6 +860,57 @@ export function createServerLaunch(shop) {
       VITE_BROWSEROS_SERVER_PORT: String(shop.ports.server),
     },
   };
+}
+
+function prepareIsolatedServerCommand(shop, serverCommand) {
+  const oauthCallbackPort = maybeReadPort(shop.ports?.oauthCallback, 'oauthCallbackPort');
+  if (oauthCallbackPort === undefined || !/^\d{4}$/.test(String(oauthCallbackPort))) {
+    return serverCommand;
+  }
+
+  let source;
+  try {
+    source = readFileSync(serverCommand);
+  } catch {
+    return serverCommand;
+  }
+
+  const marker = Buffer.from(BROWSEROS_SERVER_OAUTH_CALLBACK_MARKER);
+  const markerIndex = source.indexOf(marker);
+  if (markerIndex < 0) {
+    return serverCommand;
+  }
+
+  const sourceStat = statSync(serverCommand);
+  const sourceId = `${sourceStat.size}-${Math.trunc(sourceStat.mtimeMs)}`;
+  const extension = path.extname(serverCommand);
+  const targetDir = path.join(shop.paths.shopRoot, 'bin');
+  const targetPath = path.join(
+    targetDir,
+    `browseros_server-oauth-${oauthCallbackPort}-${sourceId}${extension}`,
+  );
+  if (existsSync(targetPath)) {
+    return targetPath;
+  }
+
+  ensureDirectory(targetDir);
+  const patched = Buffer.from(source);
+  Buffer.from(`var VF = ${oauthCallbackPort};`).copy(patched, markerIndex);
+  const tempPath = `${targetPath}.${process.pid}.tmp`;
+  writeFileSync(tempPath, patched);
+  try {
+    chmodSync(tempPath, sourceStat.mode);
+  } catch {
+    // Windows does not require executable mode bits.
+  }
+  try {
+    renameSync(tempPath, targetPath);
+  } catch (error) {
+    if (!existsSync(targetPath)) {
+      throw error;
+    }
+  }
+  return targetPath;
 }
 
 function spawnDetached(command, args, options = {}) {
@@ -991,6 +1085,7 @@ function getShopOrThrow(state, envIdInput) {
 export async function startShopEnvironment(statePath, envIdInput, options = {}) {
   let state = loadManagerState(statePath);
   const shop = getShopOrThrow(state, envIdInput);
+  shop.ports = normalizeShopPorts(shop.ports);
   ensureShopDirectories(shop);
 
   const timeoutMs = options.timeoutMs ?? state.defaults.startupTimeoutMs ?? 30_000;
@@ -1317,6 +1412,7 @@ export function createBrowserOSPluginConfig(state, options = {}) {
   const environments = {};
 
   for (const shop of shops) {
+    shop.ports = normalizeShopPorts(shop.ports);
     environments[shop.envId] = {
       enabled: true,
       lifecycle: {
@@ -1362,6 +1458,7 @@ export function createBrowserOSPluginConfig(state, options = {}) {
         cdpPort: shop.ports.cdp,
         serverPort: shop.ports.server,
         extensionPort: shop.ports.extension,
+        oauthCallbackPort: shop.ports.oauthCallback,
       },
     };
   }
