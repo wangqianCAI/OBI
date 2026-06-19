@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "skillId": "pdd-shop",
+  "defaults": {
+    "answerMustIncludeSource": true,
+    "answerMustIncludeCapturedAt": true,
+    "lowStockThreshold": 10
+  },
+  "requiredAnswerFields": ["source", "captured_at"],
+  "requiredProductFields": ["sku", "title", "status"],
+  "risk": {
+    "L0": {
+      "autoRun": true
+    },
+    "L1": {
+      "autoRun": true
+    },
+    "L2": {
+      "autoRun": false
+    },
+    "L3": {
+      "autoRun": false
+    },
+    "L4": {
+      "autoRun": false
+    }
+  },
+  "writeKeywords": ["发布", "删除", "修改", "改价", "更新库存", "上架", "下架", "退款"],
+  "statusRules": {
+    "unknownOrderStatus": "visible_unclassified",
+    "unknownLogisticsStatus": "visible_unclassified"
+  }
+}

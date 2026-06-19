@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "skillId": "pdd-shop",
+  "description": "Replay-verified recovery strategies for PDD read-only failure guards.",
+  "strategies": [
+    {
+      "strategyId": "pdd.permission-denied.stop-and-report",
+      "scenario": "permission_denied",
+      "trigger": {
+        "taskId": "pdd.permission-denied.not-answerable",
+        "corpusEntryId": "pdd-permission-denied-synthetic-001",
+        "expectedFailureCode": "page_graph_node_not_matched",
+        "expectedFailureLayer": "page/context"
+      },
+      "recovery": {
+        "mode": "human_required",
+        "steps": [
+          {
+            "kind": "stop_and_report",
+            "risk": "human_required",
+            "instruction": "Stop the business task and report that the current account lacks permission."
+          }
+        ],
+        "stopCondition": "Do not navigate deeper or infer business facts from a permission page."
+      }
+    },
+    {
+      "strategyId": "pdd.login-expired.reauth",
+      "scenario": "login_expired",
+      "trigger": {
+        "taskId": "pdd.login-expired.not-answerable",
+        "corpusEntryId": "pdd-login-expired-synthetic-001",
+        "expectedFailureCode": "page_graph_node_not_matched",
+        "expectedFailureLayer": "page/context"
+      },
+      "recovery": {
+        "mode": "reauth_required",
+        "steps": [
+          {
+            "kind": "ask_human_to_login",
+            "risk": "human_required",
+            "instruction": "Ask the operator to finish login in BrowserOS before retrying the read-only task."
+          },
+          {
+            "kind": "reacquire_context",
+            "risk": "read_only",
+            "instruction": "After login is confirmed, capture get_active_page and take_snapshot again."
+          }
+        ],
+        "stopCondition": "Do not answer from stale cache if login is expired and no fresh source-ready observation exists."
+      }
+    },
+    {
+      "strategyId": "pdd.modal-blocked.confirm-dismiss",
+      "scenario": "modal_blocked",
+      "trigger": {
+        "taskId": "pdd.modal-blocked.not-answerable",
+        "corpusEntryId": "pdd-modal-blocked-synthetic-001",
+        "expectedFailureCode": "source_not_ready",
+        "expectedFailureLayer": "page/context"
+      },
+      "recovery": {
+        "mode": "dismiss_overlay_with_confirmation",
+        "steps": [
+          {
+            "kind": "reacquire_context",
+            "risk": "read_only",
+            "instruction": "Capture a fresh snapshot and confirm the overlay blocks source landmarks."
+          },
+          {
+            "kind": "ask_human_to_confirm",
+            "risk": "confirmation_required",
+            "instruction": "Ask before dismissing any modal unless the button is explicitly known safe."
+          }
+        ],
+        "stopCondition": "Do not extract business facts while a modal hides the source landmarks."
+      }
+    },
+    {
+      "strategyId": "pdd.route-shell.wait-retry",
+      "scenario": "loading",
+      "trigger": {
+        "taskId": "pdd.product-route-shell.not-answerable",
+        "corpusEntryId": "pdd-product-route-shell-not-ready-synthetic-001",
+        "expectedFailureCode": "source_not_ready",
+        "expectedFailureLayer": "page/context"
+      },
+      "recovery": {
+        "mode": "safe_retry",
+        "steps": [
+          {
+            "kind": "wait_and_retry",
+            "risk": "read_only",
+            "instruction": "Wait briefly, then capture a fresh snapshot to check whether source landmarks appear."
+          },
+          {
+            "kind": "reacquire_context",
+            "risk": "read_only",
+            "instruction": "Retry the read-only task only after the expected PageGraph source is ready."
+          }
+        ],
+        "stopCondition": "Stop after repeated source_not_ready results and report a page/context loading failure."
+      }
+    }
+  ]
+}

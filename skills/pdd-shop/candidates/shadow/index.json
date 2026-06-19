@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "skillId": "pdd-shop",
+  "platform": "pdd",
+  "description": "Shadow PageGraph patch candidates waiting for more evidence or review. This registry does not modify the official PageGraph.",
+  "candidates": []
+}

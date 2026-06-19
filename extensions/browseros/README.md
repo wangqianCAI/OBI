@@ -170,6 +170,10 @@ RouteGraph 辅助是会话级开关，默认关闭，不改变纯 BrowserOS 主�
 `pageGraphEvidence` / `routeMapPlanningBrief`；如果 graph/provider 不可用，会 fail-open，仍返回原生
 BrowserOS 结果。
 
+启用后，runtime provider 会优先调用本地端侧模型选择和当前任务相关的 graph nodes/edges，
+再由工程层用正式 graph 组装 `RouteMap` / `RouteMapPlanningBrief`。端侧模型不可用或输出
+不合格时，会回退到确定性裁剪，并在 metadata 中返回 `edgeModelSelection.status="fallback"`。
+
 ```json
 {
   "action": "routeGraph",

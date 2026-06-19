@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "cacheKey": "pdd:pdd-shop-fixture-a:product_manage:summary",
+  "cacheType": "summary",
+  "platform": "pdd",
+  "envId": "env-fixture-pdd-shop-a",
+  "logicalContextId": "pdd:pdd-shop-fixture-a",
+  "sessionContextId": "session-fixture-001",
+  "pageKey": "product_manage",
+  "sourceObservationId": "obs-pdd-product-manage-001",
+  "capturedAt": "2026-06-09T02:00:00.000Z",
+  "expiresAt": "2026-06-09T02:10:00.000Z",
+  "status": "fresh",
+  "source": {
+    "kind": "live_refresh",
+    "toolCallIds": ["tool-call-pdd-active-page-001", "tool-call-pdd-snapshot-001"],
+    "nativeTools": ["get_active_page", "take_enhanced_snapshot"]
+  },
+  "redaction": {
+    "status": "applied",
+    "policyId": "fixture-edge-redaction-v1"
+  },
+  "payload": {
+    "matchedNodeId": "pdd.product.manage",
+    "sourceId": "pdd.product.manage.visible-summary",
+    "activeTab": "active",
+    "tabCounts": {
+      "在售": 18,
+      "待审核": 1,
+      "草稿": 3
+    },
+    "visibleRowCount": 2,
+    "questionReadyMetrics": {
+      "productCount": 18
+    }
+  }
+}

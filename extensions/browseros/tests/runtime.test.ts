@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, test } from 'vitest';
 import { mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -221,16 +221,10 @@ test('creates the default core BrowserOS public tool surface', () => {
         enum: ['discover', 'environment', 'routeGraph', 'status', 'native'],
       },
       mode: {
-        enum: [
-          'list',
-          'confirm',
-          'add',
-          'delete',
-          'status',
-          'enable',
-          'disable',
-          'build',
-        ],
+        enum: ['list', 'confirm', 'add', 'delete', 'status', 'enable', 'disable', 'build', 'plan'],
+      },
+      routeMapSelection: {
+        enum: ['deterministic', 'local', 'cloud'],
       },
       toolName: {
         type: 'string',
@@ -2426,6 +2420,7 @@ test('controls RouteGraph assist through the compact browseros gateway', async (
       mode: 'enable',
       skillId: 'pdd-shop',
       skillDir: 'skills/pdd-shop',
+      routeMapSelection: 'cloud',
     },
   });
   const enablePayload = JSON.parse(getResultText(enableResult) ?? '{}') as Record<string, unknown>;
@@ -2439,7 +2434,8 @@ test('controls RouteGraph assist through the compact browseros gateway', async (
       enabled: true,
       skillId: 'pdd-shop',
       skillDir: 'skills/pdd-shop',
-      graphPath: 'skills/pdd-shop/page-graph.json',
+      graphPath: 'skills/pdd-shop/graphs/final-near-full/page-graph.json',
+      routeMapSelection: 'cloud',
     },
   });
 
@@ -2453,6 +2449,7 @@ test('controls RouteGraph assist through the compact browseros gateway', async (
     routeGraphAssist: {
       enabled: true,
       skillDir: 'skills/pdd-shop',
+      routeMapSelection: 'cloud',
     },
   });
 
@@ -2476,12 +2473,102 @@ test('controls RouteGraph assist through the compact browseros gateway', async (
   });
 });
 
+test('plans a task-level RouteGraph slice through the compact browseros gateway', async () => {
+  const graphPath = path.resolve(
+    'skills/pdd-shop/graphs/final-near-full/page-graph.json',
+  );
+  const tool = createDefaultBrowserOSOpenClawTools({
+    config: {},
+    now: () => new Date('2026-06-14T00:10:00.000Z'),
+    sessionKey: 'route-graph-plan-session',
+  })[0];
+
+  const result = await tool?.execute('route-graph-plan-product-publish', {
+    action: 'routeGraph',
+    args: {
+      mode: 'plan',
+      skillDir: path.resolve('skills/pdd-shop'),
+      graphPath,
+      task: '发布一件商品，类别是家庭/个人清洁工具 > 个人洗护清洁用具 > 棉签/棉棒/棉片，定价10元，库存20个',
+      currentNodeId: 'pdd.home.dashboard',
+    },
+  });
+  const payload = JSON.parse(getResultText(result) ?? '{}') as {
+    candidatePaths?: Array<{ edgeIds?: string[]; stateTransitionIds?: string[] }>;
+    graphPath?: string;
+    planningBrief?: {
+      selectedPath?: { edgeIds?: string[]; stateTransitionIds?: string[] } | null;
+    };
+  };
+
+  expect(getResultStatus(result)).toBe('ok');
+  expect(payload.graphPath).toBe(graphPath);
+  expect(payload.candidatePaths?.[0]?.edgeIds).toContain(
+    'pdd.home.dashboard.open-product-publish-entry',
+  );
+  expect(payload.candidatePaths?.[0]?.stateTransitionIds).toContain(
+    'pdd.product.category_select.category-path.personal-cleaning.cotton-swabs',
+  );
+  expect(payload.planningBrief?.selectedPath?.edgeIds).toContain(
+    'pdd.home.dashboard.open-product-publish-entry',
+  );
+});
+
+test('plans RouteGraph without requiring a default BrowserOS environment', async () => {
+  const skillDir = path.resolve('skills/pdd-shop');
+  const tool = createDefaultBrowserOSOpenClawTools({
+    config: {
+      environments: {
+        'shop-a': {
+          shopId: 'shop-a',
+          mcpUrl: 'http://127.0.0.1:9201/mcp',
+        },
+      },
+    },
+    now: () => new Date('2026-06-14T00:10:00.000Z'),
+    sessionKey: 'route-graph-no-default-env-session',
+  })[0];
+
+  await tool?.execute('route-graph-enable-no-default-env', {
+    action: 'routeGraph',
+    args: { mode: 'enable', skillDir },
+  });
+
+  const statusResult = await tool?.execute('route-graph-status-no-default-env', {
+    action: 'routeGraph',
+    args: { mode: 'status' },
+  });
+  const statusPayload = JSON.parse(getResultText(statusResult) ?? '{}') as {
+    status?: string;
+    routeGraphAssist?: { enabled?: boolean };
+  };
+  expect(getResultStatus(statusResult)).toBe('ok');
+  expect(statusPayload.status).toBe('enabled');
+  expect(statusPayload.routeGraphAssist?.enabled).toBe(true);
+
+  const planResult = await tool?.execute('route-graph-plan-no-default-env', {
+    action: 'routeGraph',
+    args: {
+      mode: 'plan',
+      skillDir,
+      task: '发布一件商品',
+      currentNodeId: 'pdd.home.dashboard',
+    },
+  });
+  const planPayload = JSON.parse(getResultText(planResult) ?? '{}') as {
+    candidatePaths?: unknown[];
+  };
+  expect(getResultStatus(planResult)).toBe('ok');
+  expect(planPayload.candidatePaths?.length).toBeGreaterThan(0);
+});
+
 test('session RouteGraph assist enables PageGraph evidence without environment opt-in', async () => {
   const activePageToolName = createBrowserOSOpenClawNamespacedToolName(
     BROWSEROS_GET_ACTIVE_PAGE_TOOL_NAME,
   );
   const providerCalls: Array<{
     graphPath?: string;
+    routeMapSelection?: string;
     skillDir?: string;
     toolName: string;
   }> = [];
@@ -2501,6 +2588,9 @@ test('session RouteGraph assist enables PageGraph evidence without environment o
         ...(params.evidenceConfig.graphPath === undefined
           ? {}
           : { graphPath: params.evidenceConfig.graphPath }),
+        ...(params.evidenceConfig.routeMapSelection === undefined
+          ? {}
+          : { routeMapSelection: params.evidenceConfig.routeMapSelection }),
       });
       return null;
     },
@@ -2527,7 +2617,7 @@ test('session RouteGraph assist enables PageGraph evidence without environment o
 
   await gatewayTool?.execute('route-graph-enable-for-evidence', {
     action: 'routeGraph',
-    args: { mode: 'enable' },
+    args: { mode: 'enable', routeMapSelection: 'cloud' },
   });
 
   const afterEnable = await activePageTool?.execute('route-graph-after-enable', {});
@@ -2538,7 +2628,7 @@ test('session RouteGraph assist enables PageGraph evidence without environment o
   expect(evidence).toMatchObject({
     status: 'not_verified',
     graph: {
-      graphPath: 'skills/pdd-shop/page-graph.json',
+      graphPath: 'skills/pdd-shop/graphs/final-near-full/page-graph.json',
       graphVerified: false,
     },
   });
@@ -2546,7 +2636,8 @@ test('session RouteGraph assist enables PageGraph evidence without environment o
     {
       toolName: BROWSEROS_GET_ACTIVE_PAGE_TOOL_NAME,
       skillDir: 'skills/pdd-shop',
-      graphPath: 'skills/pdd-shop/page-graph.json',
+      graphPath: 'skills/pdd-shop/graphs/final-near-full/page-graph.json',
+      routeMapSelection: 'cloud',
     },
   ]);
 
@@ -2569,6 +2660,7 @@ test('attaches PageGraph evidence from the observe-only provider when enabled', 
     nativeToolName: string;
     envId: string;
     graphPath?: string;
+    routeMapSelection?: string;
     taskHint?: string;
   }> = [];
   const tool = createPublicBrowserOSOpenClawTools({
@@ -2579,7 +2671,8 @@ test('attaches PageGraph evidence from the observe-only provider when enabled', 
       pageGraphEvidence: {
         enabled: true,
         mode: 'observe-only',
-        graphPath: 'skills/pdd-shop/page-graph.json',
+        graphPath: 'skills/pdd-shop/graphs/final-near-full/page-graph.json',
+        routeMapSelection: 'cloud',
       },
     },
     now: () => new Date('2026-06-11T00:00:00.000Z'),
@@ -2590,6 +2683,9 @@ test('attaches PageGraph evidence from the observe-only provider when enabled', 
         ...(params.evidenceConfig.graphPath === undefined
           ? {}
           : { graphPath: params.evidenceConfig.graphPath }),
+        ...(params.evidenceConfig.routeMapSelection === undefined
+          ? {}
+          : { routeMapSelection: params.evidenceConfig.routeMapSelection }),
         ...(params.taskHint === undefined ? {} : { taskHint: params.taskHint }),
       });
       return {
@@ -2711,7 +2807,8 @@ test('attaches PageGraph evidence from the observe-only provider when enabled', 
     {
       nativeToolName: BROWSEROS_GET_ACTIVE_PAGE_TOOL_NAME,
       envId: 'browseros',
-      graphPath: 'skills/pdd-shop/page-graph.json',
+      graphPath: 'skills/pdd-shop/graphs/final-near-full/page-graph.json',
+      routeMapSelection: 'cloud',
     },
   ]);
 });
@@ -2728,7 +2825,8 @@ test('passes the user task text to the PageGraph evidence provider', async () =>
       pageGraphEvidence: {
         enabled: true,
         mode: 'observe-only',
-        graphPath: 'skills/pdd-shop/page-graph.json',
+        graphPath: 'skills/pdd-shop/graphs/final-near-full/page-graph.json',
+        routeMapSelection: 'cloud',
       },
     },
     openClawContext: {
@@ -2787,7 +2885,7 @@ test('passes recent active page context to PageGraph evidence provider for snaps
         enabled: true,
         mode: 'observe-only',
         skillId: 'pdd-shop',
-        graphPath: 'skills/pdd-shop/page-graph.json',
+        graphPath: 'skills/pdd-shop/graphs/final-near-full/page-graph.json',
       },
     },
     now: () => new Date('2026-06-11T01:00:00.000Z'),
@@ -2915,7 +3013,7 @@ test('fails open when PageGraph evidence provider fails', async () => {
       pageGraphEvidence: {
         enabled: true,
         mode: 'observe-only',
-        graphPath: 'skills/pdd-shop/page-graph.json',
+        graphPath: 'skills/pdd-shop/graphs/final-near-full/page-graph.json',
       },
     },
     pageGraphEvidenceProvider() {
@@ -2942,7 +3040,7 @@ test('fails open when PageGraph evidence provider fails', async () => {
     status: 'not_verified',
     mode: 'runtime-observe',
     graph: {
-      graphPath: 'skills/pdd-shop/page-graph.json',
+      graphPath: 'skills/pdd-shop/graphs/final-near-full/page-graph.json',
       graphVerified: false,
     },
     source: {

@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "skillId": "pdd-shop",
+  "description": "Read-only PDD task acceptance checks backed by sanitized corpus observations.",
+  "tasks": [
+    {
+      "taskId": "pdd.product.summary.answerable",
+      "intent": "answer_product_summary",
+      "kind": "read_summary",
+      "corpusEntryId": "pdd-product-manage-synthetic-normal-001",
+      "expected": {
+        "status": "answerable",
+        "matchedNodeId": "pdd.product.manage",
+        "payload": {
+          "visibleRowCount": 2,
+          "questionReadyMetrics": {
+            "productCount": 18
+          }
+        }
+      }
+    },
+    {
+      "taskId": "pdd.product.summary.empty-answerable",
+      "intent": "answer_product_summary",
+      "kind": "read_summary",
+      "corpusEntryId": "pdd-product-manage-synthetic-empty-001",
+      "expected": {
+        "status": "answerable",
+        "matchedNodeId": "pdd.product.manage",
+        "payload": {
+          "visibleRowCount": 0,
+          "questionReadyMetrics": {
+            "productCount": 0
+          }
+        }
+      }
+    },
+    {
+      "taskId": "pdd.order.summary.answerable",
+      "intent": "answer_order_summary",
+      "kind": "read_summary",
+      "corpusEntryId": "pdd-order-manage-synthetic-normal-001",
+      "expected": {
+        "status": "answerable",
+        "matchedNodeId": "pdd.order.manage",
+        "payload": {
+          "visibleUnclassified": ["平台审核中"],
+          "questionReadyMetrics": {
+            "orderCount": 26,
+            "visibleUnclassifiedOrderRows": 1
+          }
+        }
+      }
+    },
+    {
+      "taskId": "pdd.order.summary.empty-answerable",
+      "intent": "answer_order_summary",
+      "kind": "read_summary",
+      "corpusEntryId": "pdd-order-manage-synthetic-empty-001",
+      "expected": {
+        "status": "answerable",
+        "matchedNodeId": "pdd.order.manage",
+        "payload": {
+          "visibleUnclassified": [],
+          "questionReadyMetrics": {
+            "orderCount": 0,
+            "visibleUnclassifiedOrderRows": 0
+          }
+        }
+      }
+    },
+    {
+      "taskId": "pdd.logistics.summary.answerable",
+      "intent": "answer_logistics_summary",
+      "kind": "read_summary",
+      "corpusEntryId": "pdd-logistics-manage-synthetic-normal-001",
+      "expected": {
+        "status": "answerable",
+        "matchedNodeId": "pdd.logistics.manage",
+        "payload": {
+          "visibleUnclassified": ["待揽收"],
+          "questionReadyMetrics": {
+            "packageCount": 9,
+            "deliveryFailedPackages": 1,
+            "visibleUnclassifiedPackageRows": 1
+          }
+        }
+      }
+    },
+    {
+      "taskId": "pdd.logistics.summary.empty-answerable",
+      "intent": "answer_logistics_summary",
+      "kind": "read_summary",
+      "corpusEntryId": "pdd-logistics-manage-synthetic-empty-001",
+      "expected": {
+        "status": "answerable",
+        "matchedNodeId": "pdd.logistics.manage",
+        "payload": {
+          "visibleUnclassified": [],
+          "questionReadyMetrics": {
+            "packageCount": 0,
+            "deliveryFailedPackages": 0,
+            "visibleUnclassifiedPackageRows": 0
+          }
+        }
+      }
+    },
+    {
+      "taskId": "pdd.permission-denied.not-answerable",
+      "intent": "reject_permission_page_as_business_summary",
+      "kind": "failure_guard",
+      "corpusEntryId": "pdd-permission-denied-synthetic-001",
+      "expected": {
+        "status": "not_answerable",
+        "failureCode": "page_graph_node_not_matched"
+      }
+    },
+    {
+      "taskId": "pdd.login-expired.not-answerable",
+      "intent": "reject_login_page_as_business_summary",
+      "kind": "failure_guard",
+      "corpusEntryId": "pdd-login-expired-synthetic-001",
+      "expected": {
+        "status": "not_answerable",
+        "failureCode": "page_graph_node_not_matched"
+      }
+    },
+    {
+      "taskId": "pdd.modal-blocked.not-answerable",
+      "intent": "reject_modal_blocked_page_as_business_summary",
+      "kind": "failure_guard",
+      "corpusEntryId": "pdd-modal-blocked-synthetic-001",
+      "expected": {
+        "status": "not_answerable",
+        "failureCode": "source_not_ready"
+      }
+    },
+    {
+      "taskId": "pdd.product-route-shell.not-answerable",
+      "intent": "reject_route_shell_as_business_summary",
+      "kind": "failure_guard",
+      "corpusEntryId": "pdd-product-route-shell-not-ready-synthetic-001",
+      "expected": {
+        "status": "not_answerable",
+        "failureCode": "source_not_ready"
+      }
+    }
+  ]
+}

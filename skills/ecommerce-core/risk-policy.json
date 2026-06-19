@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "ontologyId": "ecommerce-core",
+  "defaultMode": "read_only",
+  "riskLevels": {
+    "L1": {
+      "description": "Read-only observation, navigation, filtering, and summary extraction.",
+      "requiresConfirmation": false
+    },
+    "L2": {
+      "description": "Draft edits, form filling, uploads, or reversible changes.",
+      "requiresConfirmation": true
+    },
+    "L3": {
+      "description": "Business writes such as publish, submit, ship, refund, delete, payment, or bulk changes.",
+      "requiresConfirmation": true
+    }
+  },
+  "blockedWithoutConfirmationKeywords": [
+    "publish",
+    "submit",
+    "save",
+    "delete",
+    "refund",
+    "ship",
+    "payment",
+    "bulk",
+    "发布",
+    "提交",
+    "保存",
+    "删除",
+    "退款",
+    "发货",
+    "支付",
+    "批量"
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "ontologyId": "ecommerce-core",
+  "version": "0.1.0",
+  "businessObjects": {
+    "product": {
+      "fields": ["sku", "title", "status", "stock", "price"],
+      "readIntents": ["read_product_summary", "search_products", "read_product_detail"],
+      "risk": "L1"
+    },
+    "order": {
+      "fields": ["order_id", "order_status_raw", "order_status_family", "payment_amount"],
+      "readIntents": ["read_order_summary", "search_orders", "read_order_detail"],
+      "risk": "L1"
+    },
+    "logistics_package": {
+      "fields": [
+        "package_id",
+        "tracking_number",
+        "order_id",
+        "delivery_status_raw",
+        "delivery_status_family",
+        "carrier"
+      ],
+      "readIntents": ["read_logistics_summary", "search_packages", "read_package_detail"],
+      "risk": "L1"
+    },
+    "after_sale": {
+      "fields": ["case_id", "case_status_raw", "case_status_family", "order_id"],
+      "readIntents": ["read_after_sale_summary", "search_after_sale_cases"],
+      "risk": "L1"
+    },
+    "analytics": {
+      "fields": ["metric_name", "metric_value", "date_range", "trend"],
+      "readIntents": ["read_analytics_summary", "read_metric_detail"],
+      "risk": "L1"
+    },
+    "inventory": {
+      "fields": ["sku", "stock", "warehouse", "reserved_stock"],
+      "readIntents": ["read_inventory_summary", "search_inventory"],
+      "risk": "L1"
+    },
+    "promotion": {
+      "fields": ["campaign_id", "campaign_name", "status", "budget"],
+      "readIntents": ["read_promotion_summary", "search_promotions"],
+      "risk": "L1"
+    },
+    "review": {
+      "fields": ["review_id", "rating", "review_status_raw", "service_name", "order_id"],
+      "readIntents": ["read_review_summary", "search_reviews"],
+      "risk": "L1"
+    },
+    "settlement": {
+      "fields": [
+        "account_balance",
+        "transaction_id",
+        "settlement_status_raw",
+        "withdrawal_status_raw",
+        "amount"
+      ],
+      "readIntents": ["read_settlement_summary", "search_settlement_records"],
+      "risk": "L1"
+    },
+    "shop_overview": {
+      "fields": ["product_count", "order_count", "package_count", "delivery_failed_count"],
+      "readIntents": ["read_shop_overview"],
+      "risk": "L1"
+    }
+  }
+}

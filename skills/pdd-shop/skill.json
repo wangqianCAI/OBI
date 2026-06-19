@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "skillId": "pdd-shop",
+  "displayName": "PDD Shop PageGraph Skill",
+  "platform": "pdd",
+  "version": "0.1.0",
+  "status": "prototype",
+  "ontology": "../ecommerce-core/ontology.json",
+  "pageGraph": "graphs/final-near-full/page-graph.json",
+  "cachePolicy": "cache-policy.json",
+  "navigationPolicy": "navigation-policy.json",
+  "safetyPolicy": "safety-policy.json",
+  "rules": "rules.json",
+  "tasks": "tasks.json",
+  "recoveryGraph": "recovery.json",
+  "capabilities": {
+    "discover_page_graph": "capabilities/discover-page-graph.json"
+  },
+  "contexts": {
+    "default": "contexts/pdd-fixture-shop-a.json"
+  },
+  "fixtures": {
+    "defaultReplayInput": "fixtures/pdd-product-manage.browseros-result.json",
+    "defaultObservation": "fixtures/pdd-product-manage.observation.json"
+  },
+  "supportedDomains": [
+    "product",
+    "order",
+    "logistics_package",
+    "after_sale",
+    "analytics",
+    "review",
+    "promotion",
+    "settlement",
+    "shop_overview"
+  ],
+  "runtimeBoundary": "repository-side skill package; does not modify extensions/browseros runtime"
+}

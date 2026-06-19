@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "observationId": "obs-pdd-login-expired-001",
+  "capturedAt": "2026-06-09T02:25:00.000Z",
+  "platform": "pdd",
+  "envId": "env-fixture-pdd-shop-a",
+  "shop": {
+    "displayName": "PDD Fixture Shop A",
+    "shopId": "pdd-shop-fixture-a",
+    "accountId": "pdd-acct-fixture-a",
+    "region": "CN"
+  },
+  "page": {
+    "pageId": 13,
+    "url": "https://mms.pinduoduo.com/login",
+    "title": "登录 - 拼多多商家后台",
+    "pageKey": "unknown",
+    "readyState": "complete"
+  },
+  "snapshot": {
+    "sourceTool": "take_snapshot",
+    "text": "登录 拼多多商家后台 当前登录状态已失效 请重新登录",
+    "lines": [
+      "[8501] heading \"登录\"",
+      "[8502] text \"拼多多商家后台\"",
+      "[8503] text \"当前登录状态已失效\"",
+      "[8504] button \"重新登录\""
+    ],
+    "truncated": false,
+    "tokenEstimate": 30
+  },
+  "landmarks": [
+    {
+      "kind": "heading",
+      "text": "登录",
+      "confidence": 1
+    },
+    {
+      "kind": "text",
+      "text": "当前登录状态已失效",
+      "confidence": 1
+    },
+    {
+      "kind": "button",
+      "text": "重新登录",
+      "confidence": 1
+    }
+  ],
+  "redaction": {
+    "status": "applied",
+    "policyId": "fixture-edge-redaction-v1",
+    "maskedKinds": ["custom"]
+  },
+  "source": {
+    "toolCallIds": [
+      "tool-call-pdd-login-expired-active-page-001",
+      "tool-call-pdd-login-expired-snapshot-001"
+    ],
+    "nativeTools": ["get_active_page", "take_enhanced_snapshot"]
+  }
+}

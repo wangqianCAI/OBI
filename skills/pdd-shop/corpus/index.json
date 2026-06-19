@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "skillId": "pdd-shop",
+  "platform": "pdd",
+  "description": "Sanitized observation corpus for PDD skill learning and freeze candidates.",
+  "entries": [
+    {
+      "entryId": "pdd-product-manage-synthetic-normal-001",
+      "scenario": "normal",
+      "sourceKind": "synthetic",
+      "observationPath": "../fixtures/pdd-product-manage.observation.json",
+      "expectedNodeId": "pdd.product.manage",
+      "expectedPageKey": "product_manage",
+      "privacy": {
+        "classification": "synthetic",
+        "rawArtifactCommitted": false
+      },
+      "reviewStatus": "accepted",
+      "notes": ["Covers product summary cache and safe tab count extraction."]
+    },
+    {
+      "entryId": "pdd-product-manage-synthetic-empty-001",
+      "scenario": "empty",
+      "sourceKind": "synthetic",
+      "observationPath": "../fixtures/pdd-product-manage-empty.observation.json",
+      "expectedNodeId": "pdd.product.manage",
+      "expectedPageKey": "product_manage",
+      "privacy": {
+        "classification": "synthetic",
+        "rawArtifactCommitted": false
+      },
+      "reviewStatus": "accepted",
+      "notes": ["Covers product empty state without treating zero rows as a page failure."]
+    },
+    {
+      "entryId": "pdd-order-manage-synthetic-normal-001",
+      "scenario": "normal",
+      "sourceKind": "synthetic",
+      "observationPath": "../fixtures/pdd-order-manage.observation.json",
+      "expectedNodeId": "pdd.order.manage",
+      "expectedPageKey": "order_manage",
+      "privacy": {
+        "classification": "synthetic",
+        "rawArtifactCommitted": false
+      },
+      "reviewStatus": "accepted",
+      "notes": ["Covers order summary cache and visible unclassified statuses."]
+    },
+    {
+      "entryId": "pdd-order-manage-synthetic-empty-001",
+      "scenario": "empty",
+      "sourceKind": "synthetic",
+      "observationPath": "../fixtures/pdd-order-manage-empty.observation.json",
+      "expectedNodeId": "pdd.order.manage",
+      "expectedPageKey": "order_manage",
+      "privacy": {
+        "classification": "synthetic",
+        "rawArtifactCommitted": false
+      },
+      "reviewStatus": "accepted",
+      "notes": ["Covers order empty state and zero order count extraction."]
+    },
+    {
+      "entryId": "pdd-logistics-manage-synthetic-normal-001",
+      "scenario": "normal",
+      "sourceKind": "synthetic",
+      "observationPath": "../fixtures/pdd-logistics-manage.observation.json",
+      "expectedNodeId": "pdd.logistics.manage",
+      "expectedPageKey": "logistics_manage",
+      "privacy": {
+        "classification": "synthetic",
+        "rawArtifactCommitted": false
+      },
+      "reviewStatus": "accepted",
+      "notes": ["Covers logistics package summary cache and non-guessing status handling."]
+    },
+    {
+      "entryId": "pdd-logistics-manage-synthetic-empty-001",
+      "scenario": "empty",
+      "sourceKind": "synthetic",
+      "observationPath": "../fixtures/pdd-logistics-manage-empty.observation.json",
+      "expectedNodeId": "pdd.logistics.manage",
+      "expectedPageKey": "logistics_manage",
+      "privacy": {
+        "classification": "synthetic",
+        "rawArtifactCommitted": false
+      },
+      "reviewStatus": "accepted",
+      "notes": ["Covers logistics empty state and zero package count extraction."]
+    },
+    {
+      "entryId": "pdd-permission-denied-synthetic-001",
+      "scenario": "permission_denied",
+      "sourceKind": "synthetic",
+      "observationPath": "../fixtures/pdd-permission-denied.observation.json",
+      "expectedNodeId": null,
+      "expectedPageKey": "unknown",
+      "privacy": {
+        "classification": "synthetic",
+        "rawArtifactCommitted": false
+      },
+      "reviewStatus": "rejected",
+      "notes": [
+        "Reviewed negative sample: permission pages must stay unmatched and must not become business graph nodes."
+      ]
+    },
+    {
+      "entryId": "pdd-login-expired-synthetic-001",
+      "scenario": "login_expired",
+      "sourceKind": "synthetic",
+      "observationPath": "../fixtures/pdd-login-expired.observation.json",
+      "expectedNodeId": null,
+      "expectedPageKey": "unknown",
+      "privacy": {
+        "classification": "synthetic",
+        "rawArtifactCommitted": false
+      },
+      "reviewStatus": "rejected",
+      "notes": [
+        "Reviewed negative sample: login pages must trigger re-auth recovery, not business summary extraction."
+      ]
+    },
+    {
+      "entryId": "pdd-modal-blocked-synthetic-001",
+      "scenario": "modal_blocked",
+      "sourceKind": "synthetic",
+      "observationPath": "../fixtures/pdd-modal-blocked.observation.json",
+      "expectedNodeId": "pdd.product.manage",
+      "expectedPageKey": "product_manage",
+      "privacy": {
+        "classification": "synthetic",
+        "rawArtifactCommitted": false
+      },
+      "reviewStatus": "rejected",
+      "notes": [
+        "Reviewed negative sample: modal overlay blocks the product source landmarks and must not produce a summary cache."
+      ]
+    },
+    {
+      "entryId": "pdd-product-route-shell-not-ready-synthetic-001",
+      "scenario": "loading",
+      "sourceKind": "synthetic",
+      "observationPath": "../fixtures/pdd-product-route-shell-not-ready.observation.json",
+      "expectedNodeId": "pdd.product.manage",
+      "expectedPageKey": "product_manage",
+      "privacy": {
+        "classification": "synthetic",
+        "rawArtifactCommitted": false
+      },
+      "reviewStatus": "rejected",
+      "notes": [
+        "Reviewed negative sample: product route shell reached, but source landmarks are not ready yet."
+      ]
+    }
+  ]
+}

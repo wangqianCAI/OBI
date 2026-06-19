@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "skillId": "pdd-shop",
+  "defaultTtlSeconds": 600,
+  "records": [
+    {
+      "pageKey": "product_manage",
+      "cacheType": "summary",
+      "refresh": "near_realtime",
+      "questionReadyMetrics": ["productCount", "visibleRowCount", "tabCounts"]
+    },
+    {
+      "pageKey": "order_manage",
+      "cacheType": "summary",
+      "refresh": "near_realtime",
+      "questionReadyMetrics": ["orderCount", "statusCounts", "visibleUnclassified"]
+    },
+    {
+      "pageKey": "logistics_manage",
+      "cacheType": "summary",
+      "refresh": "near_realtime",
+      "questionReadyMetrics": ["packageCount", "deliveryFailedPackages"]
+    }
+  ],
+  "notes": [
+    "Cache records must be generated from sanitized BrowserObservation.",
+    "Unknown statuses are retained as visibleUnclassified rather than guessed.",
+    "Live store integration remains a future runtime decision behind an explicit flag."
+  ]
+}

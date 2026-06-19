@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "cacheKey": "pdd:pdd-shop-fixture-a:logistics_manage:summary",
+  "cacheType": "summary",
+  "platform": "pdd",
+  "envId": "env-fixture-pdd-shop-a",
+  "logicalContextId": "pdd:pdd-shop-fixture-a",
+  "sessionContextId": "session-fixture-001",
+  "pageKey": "logistics_manage",
+  "sourceObservationId": "obs-pdd-logistics-manage-001",
+  "capturedAt": "2026-06-09T02:10:00.000Z",
+  "expiresAt": "2026-06-09T02:20:00.000Z",
+  "status": "fresh",
+  "source": {
+    "kind": "live_refresh",
+    "toolCallIds": [
+      "tool-call-pdd-logistics-active-page-001",
+      "tool-call-pdd-logistics-snapshot-001"
+    ],
+    "nativeTools": ["get_active_page", "take_enhanced_snapshot"]
+  },
+  "redaction": {
+    "status": "applied",
+    "policyId": "fixture-edge-redaction-v1"
+  },
+  "payload": {
+    "matchedNodeId": "pdd.logistics.manage",
+    "sourceId": "pdd.logistics.manage.visible-summary",
+    "activeTab": "all_packages",
+    "tabCounts": {
+      "全部包裹": 9,
+      "已签收": 5,
+      "配送失败": 1
+    },
+    "visibleRowCount": 3,
+    "statusCounts": {
+      "delivered": 1,
+      "delivery_failed": 1,
+      "visible_unclassified": 1
+    },
+    "visibleUnclassified": ["待揽收"],
+    "questionReadyMetrics": {
+      "packageCount": 9,
+      "deliveryFailedPackages": 1,
+      "visibleClassifiedPackageRows": 2,
+      "visibleUnclassifiedPackageRows": 1
+    },
+    "extractionNotes": [
+      "unknown logistics statuses are retained in visibleUnclassified instead of guessed"
+    ]
+  }
+}

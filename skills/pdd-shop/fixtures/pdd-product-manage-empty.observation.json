@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "observationId": "obs-pdd-product-manage-empty-001",
+  "capturedAt": "2026-06-09T03:00:00.000Z",
+  "platform": "pdd",
+  "envId": "env-fixture-pdd-shop-a",
+  "shop": {
+    "displayName": "PDD Fixture Shop A",
+    "shopId": "pdd-shop-fixture-a",
+    "accountId": "pdd-acct-fixture-a",
+    "region": "CN"
+  },
+  "page": {
+    "pageId": 18,
+    "url": "https://mms.pinduoduo.com/goods/goods_list?msfrom=mms_sidenav",
+    "title": "商品列表",
+    "pageKey": "product_manage",
+    "readyState": "complete"
+  },
+  "snapshot": {
+    "sourceTool": "take_snapshot",
+    "text": "商品列表 全部(0) 在售中(0) 已售罄(0) 发布中(0) 草稿箱(0) 请输入商品名称 商品信息 价格(元) 总库存 操作 没有查询到符合要求的商品数据",
+    "lines": [
+      "[8301] link \"商品列表\"",
+      "[8302] tab \"全部(0)\"",
+      "[8303] tab \"在售中(0)\"",
+      "[8304] tab \"已售罄(0)\"",
+      "[8305] tab \"发布中(0)\"",
+      "[8306] tab \"草稿箱(0)\"",
+      "[8307] textbox \"请输入商品名称\"",
+      "[8308] columnheader \"商品信息\"",
+      "[8309] columnheader \"价格(元)\"",
+      "[8310] columnheader \"总库存\"",
+      "[8311] columnheader \"操作\"",
+      "- StaticText \"没有查询到符合要求的商品数据\""
+    ],
+    "truncated": false,
+    "tokenEstimate": 72
+  },
+  "landmarks": [
+    {
+      "kind": "link",
+      "text": "商品列表",
+      "confidence": 1
+    },
+    {
+      "kind": "tab",
+      "text": "全部(0)",
+      "confidence": 1
+    },
+    {
+      "kind": "tab",
+      "text": "在售中(0)",
+      "confidence": 1
+    },
+    {
+      "kind": "tab",
+      "text": "草稿箱(0)",
+      "confidence": 1
+    },
+    {
+      "kind": "textbox",
+      "text": "请输入商品名称",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "商品信息",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "价格(元)",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "总库存",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "操作",
+      "confidence": 1
+    },
+    {
+      "kind": "text",
+      "text": "没有查询到符合要求的商品数据",
+      "confidence": 1
+    }
+  ],
+  "tables": [
+    {
+      "tableId": "product_manage_visible_rows",
+      "columns": ["商品信息", "价格(元)", "总库存", "操作"],
+      "rows": [],
+      "rowCount": 0,
+      "extractionMethod": "snapshot"
+    }
+  ],
+  "redaction": {
+    "status": "not_needed",
+    "policyId": "fixture-edge-redaction-v1",
+    "maskedKinds": []
+  },
+  "source": {
+    "toolCallIds": [
+      "tool-call-pdd-product-empty-active-page-001",
+      "tool-call-pdd-product-empty-snapshot-001"
+    ],
+    "nativeTools": ["get_active_page", "take_enhanced_snapshot"]
+  }
+}

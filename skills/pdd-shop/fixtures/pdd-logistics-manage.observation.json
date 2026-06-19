@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "observationId": "obs-pdd-logistics-manage-001",
+  "capturedAt": "2026-06-09T02:10:00.000Z",
+  "platform": "pdd",
+  "envId": "env-fixture-pdd-shop-a",
+  "shop": {
+    "displayName": "PDD Fixture Shop A",
+    "shopId": "pdd-shop-fixture-a",
+    "accountId": "pdd-acct-fixture-a",
+    "region": "CN"
+  },
+  "page": {
+    "pageId": 10,
+    "url": "https://mms.pinduoduo.com/pdd/shipping/list",
+    "title": "物流管理 - 拼多多商家后台",
+    "pageKey": "logistics_manage",
+    "readyState": "complete"
+  },
+  "snapshot": {
+    "sourceTool": "take_snapshot",
+    "text": "物流管理 全部包裹 9 已签收 5 配送失败 1 包裹编号 快递单号 订单编号 配送状态 承运商 PACKAGE_ID_MASKED TRACKING_NUMBER_MASKED ORDER_ID_MASKED status delivered carrier YTO PACKAGE_ID_MASKED TRACKING_NUMBER_MASKED ORDER_ID_MASKED status delivery failed carrier ZTO PACKAGE_ID_MASKED TRACKING_NUMBER_MASKED ORDER_ID_MASKED status 待揽收 carrier STO",
+    "lines": [
+      "[8201] heading \"物流管理\"",
+      "[8202] tab \"全部包裹 9\"",
+      "[8203] tab \"已签收 5\"",
+      "[8204] tab \"配送失败 1\"",
+      "[8205] columnheader \"包裹编号\"",
+      "[8206] columnheader \"快递单号\"",
+      "[8207] columnheader \"订单编号\"",
+      "[8208] columnheader \"配送状态\"",
+      "[8209] columnheader \"承运商\"",
+      "[8210] row \"PACKAGE_ID_MASKED TRACKING_NUMBER_MASKED ORDER_ID_MASKED status delivered carrier YTO\"",
+      "[8211] row \"PACKAGE_ID_MASKED TRACKING_NUMBER_MASKED ORDER_ID_MASKED status delivery failed carrier ZTO\"",
+      "[8212] row \"PACKAGE_ID_MASKED TRACKING_NUMBER_MASKED ORDER_ID_MASKED status 待揽收 carrier STO\""
+    ],
+    "truncated": false,
+    "tokenEstimate": 96
+  },
+  "landmarks": [
+    {
+      "kind": "heading",
+      "text": "物流管理",
+      "confidence": 1
+    },
+    {
+      "kind": "tab",
+      "text": "全部包裹 9",
+      "confidence": 1
+    },
+    {
+      "kind": "tab",
+      "text": "已签收 5",
+      "confidence": 1
+    },
+    {
+      "kind": "tab",
+      "text": "配送失败 1",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "包裹编号",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "快递单号",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "订单编号",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "配送状态",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "承运商",
+      "confidence": 1
+    }
+  ],
+  "tables": [
+    {
+      "tableId": "logistics_manage_visible_rows",
+      "columns": ["包裹编号", "快递单号", "订单编号", "配送状态", "承运商"],
+      "rows": [
+        {
+          "orderId": "ORDER_ID_MASKED",
+          "packageId": "PACKAGE_ID_MASKED",
+          "statusFamily": "delivered",
+          "statusRaw": "delivered",
+          "trackingNumber": "TRACKING_NUMBER_MASKED"
+        },
+        {
+          "orderId": "ORDER_ID_MASKED",
+          "packageId": "PACKAGE_ID_MASKED",
+          "statusFamily": "delivery_failed",
+          "statusRaw": "delivery failed",
+          "trackingNumber": "TRACKING_NUMBER_MASKED"
+        },
+        {
+          "orderId": "ORDER_ID_MASKED",
+          "packageId": "PACKAGE_ID_MASKED",
+          "statusFamily": "visible_unclassified",
+          "statusRaw": "待揽收",
+          "trackingNumber": "TRACKING_NUMBER_MASKED"
+        }
+      ],
+      "rowCount": 3,
+      "extractionMethod": "snapshot"
+    }
+  ],
+  "redaction": {
+    "status": "applied",
+    "policyId": "fixture-edge-redaction-v1",
+    "maskedKinds": ["order_id", "custom"]
+  },
+  "source": {
+    "toolCallIds": [
+      "tool-call-pdd-logistics-active-page-001",
+      "tool-call-pdd-logistics-snapshot-001"
+    ],
+    "nativeTools": ["get_active_page", "take_enhanced_snapshot"]
+  }
+}

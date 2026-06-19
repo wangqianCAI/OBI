@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "observationId": "obs-pdd-review-manage-001",
+  "capturedAt": "2026-06-12T00:00:00.000Z",
+  "platform": "pdd",
+  "envId": "env-fixture-pdd-shop-a",
+  "shop": {
+    "displayName": "PDD Fixture Shop A",
+    "shopId": "pdd-shop-fixture-a",
+    "accountId": "pdd-acct-fixture-a",
+    "region": "CN"
+  },
+  "page": {
+    "pageId": 12,
+    "url": "https://mms.pinduoduo.com/goods/evaluation/index?msfrom=mms_sidenav",
+    "title": "评价管理",
+    "pageKey": "review_manage",
+    "readyState": "complete"
+  },
+  "snapshot": {
+    "sourceTool": "take_snapshot",
+    "text": "评价管理 评价列表 店铺评价分排名 近90日评价数 近30天 近90天 近180天 1星 2星 3星 4星 5星 已回复 未回复",
+    "lines": [
+      "[9101] heading \"评价管理\"",
+      "[9102] tab \"评价列表\"",
+      "[9103] text \"店铺评价分排名\"",
+      "[9104] text \"近90日评价数\"",
+      "[9105] button \"近30天\"",
+      "[9106] button \"近90天\"",
+      "[9107] button \"近180天\"",
+      "[9108] checkbox \"1星\"",
+      "[9109] checkbox \"2星\"",
+      "[9110] checkbox \"3星\"",
+      "[9111] checkbox \"4星\"",
+      "[9112] checkbox \"5星\"",
+      "[9113] checkbox \"已回复\"",
+      "[9114] checkbox \"未回复\""
+    ],
+    "truncated": false,
+    "tokenEstimate": 58
+  },
+  "landmarks": [
+    {
+      "kind": "heading",
+      "text": "评价管理",
+      "confidence": 1
+    },
+    {
+      "kind": "tab",
+      "text": "评价列表",
+      "confidence": 1
+    },
+    {
+      "kind": "text",
+      "text": "店铺评价分排名",
+      "confidence": 1
+    },
+    {
+      "kind": "text",
+      "text": "近90日评价数",
+      "confidence": 1
+    }
+  ],
+  "tables": [],
+  "redaction": {
+    "status": "not_needed",
+    "policyId": "fixture-edge-redaction-v1",
+    "maskedKinds": []
+  },
+  "source": {
+    "toolCallIds": ["tool-call-pdd-review-active-page-001", "tool-call-pdd-review-snapshot-001"],
+    "nativeTools": ["get_active_page", "take_snapshot"]
+  }
+}

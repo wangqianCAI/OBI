@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "observationId": "obs-pdd-product-route-shell-not-ready-001",
+  "capturedAt": "2026-06-09T02:35:00.000Z",
+  "platform": "pdd",
+  "envId": "env-fixture-pdd-shop-a",
+  "shop": {
+    "displayName": "PDD Fixture Shop A",
+    "shopId": "pdd-shop-fixture-a",
+    "accountId": "pdd-acct-fixture-a",
+    "region": "CN"
+  },
+  "page": {
+    "pageId": 15,
+    "url": "https://mms.pinduoduo.com/goods/goods_list",
+    "title": "商品管理 - 拼多多商家后台",
+    "pageKey": "product_manage",
+    "readyState": "loading"
+  },
+  "snapshot": {
+    "sourceTool": "take_snapshot",
+    "text": "商品管理 页面加载中 请稍候",
+    "lines": [
+      "[8701] heading \"商品管理\"",
+      "[8702] text \"页面加载中\"",
+      "[8703] text \"请稍候\""
+    ],
+    "truncated": false,
+    "tokenEstimate": 20
+  },
+  "landmarks": [
+    {
+      "kind": "heading",
+      "text": "商品管理",
+      "confidence": 1
+    },
+    {
+      "kind": "text",
+      "text": "页面加载中",
+      "confidence": 1
+    },
+    {
+      "kind": "text",
+      "text": "请稍候",
+      "confidence": 1
+    }
+  ],
+  "tables": [],
+  "redaction": {
+    "status": "applied",
+    "policyId": "fixture-edge-redaction-v1",
+    "maskedKinds": ["custom"]
+  },
+  "source": {
+    "toolCallIds": [
+      "tool-call-pdd-route-shell-active-page-001",
+      "tool-call-pdd-route-shell-snapshot-001"
+    ],
+    "nativeTools": ["get_active_page", "take_enhanced_snapshot"]
+  }
+}

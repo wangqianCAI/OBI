@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "skillId": "pdd-shop",
+  "policyId": "pdd-shop.navigation.v1",
+  "safeClickKinds": ["button", "clickable", "link", "menuitem", "tab", "text"],
+  "safeNavigationIntents": {
+    "open_product_manage": {
+      "label": "Open product management",
+      "expectedNodeId": "pdd.product.manage",
+      "businessDomain": "product",
+      "targetText": ["商品管理", "商品列表"]
+    },
+    "open_product_publish_entry": {
+      "label": "Open product publish category entry",
+      "expectedNodeId": "pdd.product.category_select",
+      "businessDomain": "product",
+      "targetText": ["发布新商品"]
+    },
+    "open_order_manage": {
+      "label": "Open order management",
+      "expectedNodeId": "pdd.order.manage",
+      "businessDomain": "order",
+      "targetText": ["订单查询", "订单管理", "订单列表"]
+    },
+    "open_logistics_manage": {
+      "label": "Open package center",
+      "expectedNodeId": "pdd.logistics.manage",
+      "businessDomain": "logistics_package",
+      "targetText": ["包裹中心"]
+    }
+  },
+  "readOnlyNavigationText": [
+    {
+      "businessDomain": "product",
+      "intentHint": "open_product_manage",
+      "targetText": ["商品管理", "商品列表"],
+      "risk": "navigation_readonly"
+    },
+    {
+      "businessDomain": "product",
+      "intentHint": "open_product_publish_entry",
+      "targetText": ["发布新商品"],
+      "risk": "navigation_readonly"
+    },
+    {
+      "businessDomain": "analytics",
+      "intentHint": "open_analytics_overview",
+      "targetText": ["数据中心", "经营分析", "流量分析", "商品数据", "数据看板"],
+      "risk": "navigation_readonly"
+    },
+    {
+      "businessDomain": "order",
+      "intentHint": "open_order_manage",
+      "targetText": ["订单查询", "订单管理", "订单列表"],
+      "risk": "navigation_readonly"
+    },
+    {
+      "businessDomain": "logistics_package",
+      "intentHint": "open_logistics_manage",
+      "targetText": ["包裹中心", "物流管理", "物流工具", "物流概况"],
+      "risk": "navigation_readonly"
+    },
+    {
+      "businessDomain": "after_sale",
+      "intentHint": "open_after_sale_manage",
+      "targetText": ["售后", "退款", "退货", "售后工作台"],
+      "risk": "navigation_readonly"
+    },
+    {
+      "businessDomain": "review",
+      "intentHint": "open_review_manage",
+      "targetText": ["评价", "评论", "买家秀"],
+      "risk": "navigation_readonly"
+    },
+    {
+      "businessDomain": "promotion",
+      "intentHint": "open_promotion_manage",
+      "targetText": ["营销", "推广", "活动", "优惠券"],
+      "risk": "navigation_readonly"
+    },
+    {
+      "businessDomain": "shop_overview",
+      "intentHint": "open_shop_overview",
+      "targetText": ["店铺概览", "后台首页", "首页"],
+      "risk": "navigation_readonly"
+    },
+    {
+      "businessDomain": "settlement",
+      "intentHint": "open_settlement_overview",
+      "targetText": ["资金", "结算", "账单", "余额", "货款"],
+      "requiresRedaction": true,
+      "risk": "navigation_sensitive_readonly"
+    }
+  ],
+  "detailNavigationText": ["查看详情", "详情", "明细", "查看"],
+  "sharedNavigationText": [
+    "商家后台",
+    "后台首页",
+    "发布新商品",
+    "订单查询",
+    "售后工作台",
+    "包裹中心",
+    "发货中心",
+    "商品列表",
+    "数据中心",
+    "营销活动",
+    "资金中心"
+  ],
+  "blockedTargetText": [
+    "发布",
+    "保存",
+    "提交",
+    "确定",
+    "确认",
+    "删除",
+    "确认退款",
+    "同意退款",
+    "立即退款",
+    "批量退款",
+    "批量",
+    "上传",
+    "签约",
+    "报名",
+    "开通",
+    "支付",
+    "付款",
+    "立即发货",
+    "确认发货",
+    "批量发货",
+    "充值",
+    "提现",
+    "转账",
+    "导出",
+    "下载",
+    "同意",
+    "授权"
+  ],
+  "autoExploreDomainPriority": [
+    "after_sale",
+    "analytics",
+    "review",
+    "promotion",
+    "settlement",
+    "shop_overview",
+    "product",
+    "order",
+    "logistics_package",
+    "unknown"
+  ],
+  "skipAutoExploreBusinessDomains": ["shop_overview"]
+}

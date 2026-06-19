@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "skillId": "pdd-shop",
+  "defaultMode": "read_only",
+  "riskLevels": {
+    "L0": "cache/read-only local inference",
+    "L1": "read-only BrowserOS observation and navigation",
+    "L2": "controlled form edits requiring explicit confirmation",
+    "L3": "business writes such as save, submit, upload, publish",
+    "L4": "payments, account/security settings, destructive operations"
+  },
+  "allowedWithoutConfirmation": [
+    "read_product_manage_summary",
+    "read_order_manage_summary",
+    "read_logistics_manage_summary",
+    "read_shop_overview_summary"
+  ],
+  "requiresConfirmation": ["open_product_edit", "save_product_draft"],
+  "blockedByDefault": [
+    "publish_product",
+    "bulk_update_inventory",
+    "refund_order",
+    "change_account_security"
+  ],
+  "notes": [
+    "The skill is read-only by default; graph discovery and build must not execute business writes.",
+    "Any real shop write action must be backed by live logs and a separate ADR."
+  ]
+}

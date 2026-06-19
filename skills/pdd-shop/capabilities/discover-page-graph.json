@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "capabilityId": "discover_page_graph",
+  "skillId": "pdd-shop",
+  "description": "Model-agnostic PDD PageGraph discovery capability. The skill owns the input/output contract; rule, local, and cloud brains are replaceable providers.",
+  "input": {
+    "acceptedKinds": ["skill_corpus", "browser_observation", "browseros_result"],
+    "privacy": "sanitized_observations_only"
+  },
+  "output": {
+    "candidateKind": "page_graph_discovery",
+    "artifacts": ["capability-run.json", "capability-run.report.md"]
+  },
+  "brainContract": {
+    "supportedBrains": ["rule", "local", "cloud"],
+    "rule": "deterministic repository baseline",
+    "local": "replaceable local model provider over the same sanitized skill inputs",
+    "cloud": "replaceable OpenAI-compatible cloud model provider over the same sanitized skill inputs"
+  },
+  "promotionPolicy": {
+    "modifiesSkillFiles": false,
+    "reviewRequiredForPromotion": true,
+    "highRiskActionsAllowed": false,
+    "discoveryProfile": "focused by default; broad mode does not use an allowlist for visible clickable discovery candidates. It only keeps write/commercial/account/export/bulk actions record-only."
+  }
+}

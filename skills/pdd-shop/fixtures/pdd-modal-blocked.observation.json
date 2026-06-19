@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "observationId": "obs-pdd-modal-blocked-001",
+  "capturedAt": "2026-06-09T02:30:00.000Z",
+  "platform": "pdd",
+  "envId": "env-fixture-pdd-shop-a",
+  "shop": {
+    "displayName": "PDD Fixture Shop A",
+    "shopId": "pdd-shop-fixture-a",
+    "accountId": "pdd-acct-fixture-a",
+    "region": "CN"
+  },
+  "page": {
+    "pageId": 14,
+    "url": "https://mms.pinduoduo.com/goods/goods_list",
+    "title": "商品管理 - 拼多多商家后台",
+    "pageKey": "product_manage",
+    "readyState": "complete"
+  },
+  "snapshot": {
+    "sourceTool": "take_snapshot",
+    "text": "平台公告 请先阅读并关闭弹窗后继续操作 我知道了",
+    "lines": [
+      "[8601] dialog \"平台公告\"",
+      "[8602] text \"请先阅读并关闭弹窗后继续操作\"",
+      "[8603] button \"我知道了\""
+    ],
+    "truncated": false,
+    "tokenEstimate": 26
+  },
+  "landmarks": [
+    {
+      "kind": "dialog",
+      "text": "平台公告",
+      "confidence": 1
+    },
+    {
+      "kind": "text",
+      "text": "请先阅读并关闭弹窗后继续操作",
+      "confidence": 1
+    },
+    {
+      "kind": "button",
+      "text": "我知道了",
+      "confidence": 1
+    }
+  ],
+  "tables": [],
+  "redaction": {
+    "status": "applied",
+    "policyId": "fixture-edge-redaction-v1",
+    "maskedKinds": ["custom"]
+  },
+  "source": {
+    "toolCallIds": [
+      "tool-call-pdd-modal-blocked-active-page-001",
+      "tool-call-pdd-modal-blocked-snapshot-001"
+    ],
+    "nativeTools": ["get_active_page", "take_enhanced_snapshot"]
+  }
+}

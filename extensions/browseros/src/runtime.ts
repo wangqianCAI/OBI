@@ -72,6 +72,7 @@ import {
   DEFAULT_BROWSEROS_OPENCLAW_ENV_ID,
   DEFAULT_BROWSEROS_OPENCLAW_TIMEOUT_MS,
   formatBrowserOSOpenClawPluginConfigIssues,
+  getBrowserOSOpenClawRootEnvironmentConfig,
   getBrowserOSOpenClawDirectNativeToolParameters,
   getBrowserOSOpenClawNativeToolParameters,
   parseBrowserOSOpenClawPluginConfig,
@@ -259,6 +260,7 @@ type ShopConfirmationRecord = {
 type RouteGraphAssistState = {
   enabled: boolean;
   mode: 'observe-only';
+  routeMapSelection?: 'deterministic' | 'local' | 'cloud';
   updatedAt?: string;
   enabledAt?: string;
   disabledAt?: string;
@@ -653,6 +655,8 @@ const PAGE_GRAPH_EVIDENCE_NATIVE_TOOL_NAME_SET = new Set([
   'take_enhanced_snapshot',
 ]);
 const PAGE_GRAPH_ACTIVE_PAGE_MAX_AGE_MS = 5 * 60 * 1000;
+const DEFAULT_ROUTE_GRAPH_SKILL_DIR = 'skills/pdd-shop';
+const DEFAULT_ROUTE_GRAPH_PATH = `${DEFAULT_ROUTE_GRAPH_SKILL_DIR}/graphs/final-near-full/page-graph.json`;
 
 const noopLogger: LoggerLike = {
   debug() {},
@@ -4689,6 +4693,9 @@ function resolveEffectivePageGraphEvidenceConfig(
   return {
     enabled: true,
     mode: assist.mode,
+    ...(assist.routeMapSelection === undefined
+      ? {}
+      : { routeMapSelection: assist.routeMapSelection }),
     ...(assist.skillId === undefined ? {} : { skillId: assist.skillId }),
     ...(assist.skillDir === undefined ? {} : { skillDir: assist.skillDir }),
     ...(assist.graphPath === undefined ? {} : { graphPath: assist.graphPath }),
@@ -4794,6 +4801,9 @@ function normalizePageGraphRuntimeMetadata(
   if (isRecord(providerResult.pageGraphEvidence)) {
     return {
       pageGraphEvidence: providerResult.pageGraphEvidence,
+      ...(isRecord(providerResult.edgeModelSelection)
+        ? { edgeModelSelection: providerResult.edgeModelSelection }
+        : {}),
       ...(Array.isArray(providerResult.taskHints) ? { taskHints: providerResult.taskHints } : {}),
       ...(Array.isArray(providerResult.recoveryHints)
         ? { recoveryHints: providerResult.recoveryHints }
@@ -8640,6 +8650,25 @@ function readGatewayString(
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
 }
 
+function readGatewayPositiveInteger(
+  rawParams: Record<string, unknown>,
+  args: Record<string, unknown>,
+  key: string,
+  fallback: number,
+): number {
+  const value = rawParams[key] ?? args[key];
+  const parsed =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim().length > 0
+        ? Number(value)
+        : fallback;
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    return fallback;
+  }
+  return parsed;
+}
+
 function createNativeCallShape(toolName: string): Record<string, unknown> {
   return {
     action: 'native',
@@ -9094,14 +9123,30 @@ function createEnvironmentConfigFailure(
 function readRouteGraphMode(
   rawParams: Record<string, unknown>,
   args: Record<string, unknown>,
-): 'build' | 'disable' | 'enable' | 'status' | undefined {
+): 'build' | 'disable' | 'enable' | 'plan' | 'status' | undefined {
   const mode = readGatewayString(rawParams, args, 'mode');
   if (mode === undefined) {
     return 'status';
   }
 
-  return mode === 'build' || mode === 'disable' || mode === 'enable' || mode === 'status'
+  return mode === 'build' ||
+    mode === 'disable' ||
+    mode === 'enable' ||
+    mode === 'plan' ||
+    mode === 'status'
     ? mode
+    : undefined;
+}
+
+function readRouteMapSelectionMode(
+  rawParams: Record<string, unknown>,
+  args: Record<string, unknown>,
+): 'deterministic' | 'local' | 'cloud' | undefined {
+  const value =
+    readGatewayString(rawParams, args, 'routeMapSelection') ??
+    readGatewayString(rawParams, args, 'selection');
+  return value === 'deterministic' || value === 'local' || value === 'cloud'
+    ? value
     : undefined;
 }
 
@@ -9116,6 +9161,9 @@ function createRouteGraphAssistSummary(
     scope: executionContext.sessionKey === undefined ? 'tool-instance' : 'session',
     sessionKeyAvailable: executionContext.sessionKey !== undefined,
     providerConfigured: executionContext.options.pageGraphEvidenceProvider !== undefined,
+    ...(assist.routeMapSelection === undefined
+      ? {}
+      : { routeMapSelection: assist.routeMapSelection }),
     ...(assist.skillId === undefined ? {} : { skillId: assist.skillId }),
     ...(assist.skillDir === undefined ? {} : { skillDir: assist.skillDir }),
     ...(assist.graphPath === undefined ? {} : { graphPath: assist.graphPath }),
@@ -9194,11 +9242,621 @@ function createRouteGraphBuildPlan(params: {
     artifacts: {
       discovery: '.artifacts/page-graph-discover-*/candidate.discovery.json',
       candidatePatch: '.artifacts/page-graph-build-*/candidate.page-graph.patch.json',
-      graph: `${params.skillDir}/page-graph.json`,
+      graph: defaultRouteGraphPathForSkillDir(params.skillDir),
     },
     reviewBoundary:
-      'Only reviewed read-only route/source candidates should be applied. Dynamic business data should stay in observations, not in page-graph.json.',
+      'Only reviewed read-only route/source candidates should be applied. Dynamic business data should stay in observations, not in the formal graph.',
   };
+}
+
+type RuntimeRouteGraphNode = {
+  nodeId: string;
+  displayName?: string;
+  businessDomain?: string;
+  risk?: string;
+  match?: {
+    urlPatterns?: readonly string[];
+    titleHints?: readonly string[];
+    landmarks?: readonly string[];
+    landmarkGroups?: readonly (readonly string[])[];
+  };
+  fields?: readonly string[];
+  supportedActions?: readonly string[];
+  interactionPatterns?: readonly Record<string, unknown>[];
+};
+
+type RuntimeRouteGraphEdge = {
+  edgeId: string;
+  from: string;
+  to: string;
+  action?: string;
+  nativeTool?: string;
+  targetHint?: string;
+  risk?: string;
+  waitFor?: {
+    landmarks?: readonly string[];
+    urlPattern?: string;
+    timeoutMs?: number;
+  };
+  recovery?: readonly string[];
+};
+
+type RuntimeRouteGraphAction = {
+  actionId: string;
+  type?: string;
+  risk?: string;
+  nativeTool?: string;
+  verify?: string;
+  requiresConfirmation?: boolean;
+};
+
+type RuntimeRouteGraphStateTransition = {
+  transitionId: string;
+  nodeId: string;
+  trigger?: string;
+  type?: string;
+  targetState?: string;
+  modelRole?: string;
+  locatorHints?: readonly Record<string, unknown>[];
+  progressEvidence?: readonly string[];
+  targetStateEvidence?: readonly string[];
+  risk?: string;
+  waitFor?: {
+    landmarks?: readonly string[];
+    timeoutMs?: number;
+  };
+};
+
+type RuntimeRouteGraph = {
+  platform?: string;
+  nodes?: RuntimeRouteGraphNode[];
+  edges?: RuntimeRouteGraphEdge[];
+  actions?: RuntimeRouteGraphAction[];
+  stateTransitions?: RuntimeRouteGraphStateTransition[];
+  informationSources?: Array<{
+    sourceId?: string;
+    pageNode?: string;
+    object?: string;
+    provides?: readonly string[];
+  }>;
+};
+
+type RuntimeRouteGraphPathCandidate = {
+  pathId: string;
+  intent: string | null;
+  targetNodeId: string;
+  nodeIds: string[];
+  edgeIds: string[];
+  stateTransitionIds: string[];
+  score: number;
+  reason: string;
+  warnings: string[];
+};
+
+type RuntimeRouteGraphPlan = Record<string, unknown> & {
+  candidatePaths: RuntimeRouteGraphPathCandidate[];
+  relevantPages: Record<string, unknown>[];
+};
+
+type RuntimeRouteGraphSkill = {
+  graph: RuntimeRouteGraph;
+  graphPath: string;
+  skillDir?: string;
+  skillId?: string;
+};
+
+function isDefaultRouteGraphSkillDir(skillDir: string): boolean {
+  return (
+    skillDir === DEFAULT_ROUTE_GRAPH_SKILL_DIR ||
+    path.normalize(skillDir).endsWith(path.normalize(DEFAULT_ROUTE_GRAPH_SKILL_DIR))
+  );
+}
+
+function defaultRouteGraphPathForSkillDir(skillDir: string): string {
+  return isDefaultRouteGraphSkillDir(skillDir)
+    ? `${skillDir}/graphs/final-near-full/page-graph.json`
+    : `${skillDir}/page-graph.json`;
+}
+
+async function executeBrowserOSRouteGraphPlanTool(params: {
+  executionContext: ToolExecutionContext;
+  toolCallId: string;
+  rawParams: Record<string, unknown>;
+  args: Record<string, unknown>;
+  skillDir: string;
+  graphPath: string;
+}): Promise<TextToolResult<Record<string, unknown>>> {
+  const task =
+    readGatewayString(params.rawParams, params.args, 'task') ??
+    readGatewayString(params.rawParams, params.args, 'goal') ??
+    readGatewayString(params.rawParams, params.args, 'intent');
+  const currentNodeId =
+    readGatewayString(params.rawParams, params.args, 'currentNodeId') ?? 'pdd.home.dashboard';
+  const maxDepth = readGatewayPositiveInteger(params.rawParams, params.args, 'maxDepth', 4);
+  const pathLimit = readGatewayPositiveInteger(params.rawParams, params.args, 'pathLimit', 6);
+  const nodeLimit = readGatewayPositiveInteger(params.rawParams, params.args, 'nodeLimit', 8);
+
+  try {
+    const skill = await loadRuntimeRouteGraphSkill({
+      graphPath: params.graphPath,
+      skillDir: params.skillDir,
+    });
+    const plan = buildRuntimeRouteGraphPlan({
+      currentNodeId,
+      generatedAt: params.executionContext.now().toISOString(),
+      graph: skill.graph,
+      graphPath: skill.graphPath,
+      maxDepth,
+      nodeLimit,
+      pathLimit,
+      ...(skill.skillDir === undefined ? {} : { skillDir: skill.skillDir }),
+      ...(skill.skillId === undefined ? {} : { skillId: skill.skillId }),
+      ...(task === undefined ? {} : { task }),
+    });
+
+    return textResult(JSON.stringify(plan), {
+      status: 'ok',
+      toolName: BROWSEROS_OPENCLAW_TOOL_NAME,
+      action: 'routeGraph',
+      mode: 'plan',
+      toolCallId: params.toolCallId,
+      graphPath: skill.graphPath,
+      currentNodeId,
+      pathCount: plan.candidatePaths.length,
+      nodeCount: plan.relevantPages.length,
+    });
+  } catch (error) {
+    return createBrowserOSGatewayFailure('browseros routeGraph plan failed', {
+      action: 'routeGraph',
+      mode: 'plan',
+      currentNodeId,
+      graphPath: params.graphPath,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+async function loadRuntimeRouteGraphSkill(params: {
+  skillDir: string;
+  graphPath: string;
+}): Promise<RuntimeRouteGraphSkill> {
+  const skillDir = path.isAbsolute(params.skillDir)
+    ? params.skillDir
+    : path.resolve(process.cwd(), params.skillDir);
+  const manifestPath = path.join(skillDir, 'skill.json');
+  let skillId: string | undefined;
+  let graphPath = path.isAbsolute(params.graphPath)
+    ? params.graphPath
+    : path.resolve(process.cwd(), params.graphPath);
+
+  try {
+    const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8')) as Record<string, unknown>;
+    if (typeof manifest.skillId === 'string' && manifest.skillId.trim().length > 0) {
+      skillId = manifest.skillId.trim();
+    }
+    if (
+      params.graphPath === DEFAULT_ROUTE_GRAPH_PATH &&
+      typeof manifest.pageGraph === 'string' &&
+      manifest.pageGraph.trim().length > 0
+    ) {
+      graphPath = path.isAbsolute(manifest.pageGraph)
+        ? manifest.pageGraph
+        : path.join(skillDir, manifest.pageGraph);
+    }
+  } catch {
+    // A plain graphPath is still valid; skill metadata is optional for routeGraph plan.
+  }
+
+  const graph = JSON.parse(await fs.readFile(graphPath, 'utf8')) as RuntimeRouteGraph;
+  if (!Array.isArray(graph.nodes) || !Array.isArray(graph.edges)) {
+    throw new Error(`${graphPath}: route graph requires nodes and edges arrays`);
+  }
+
+  return {
+    graph,
+    graphPath,
+    skillDir,
+    ...(skillId === undefined ? {} : { skillId }),
+  };
+}
+
+function buildRuntimeRouteGraphPlan(params: {
+  currentNodeId: string;
+  generatedAt: string;
+  graph: RuntimeRouteGraph;
+  graphPath: string;
+  maxDepth: number;
+  nodeLimit: number;
+  pathLimit: number;
+  skillDir?: string;
+  skillId?: string;
+  task?: string;
+}): RuntimeRouteGraphPlan {
+  const paths = selectRuntimeRouteGraphPaths({
+    currentNodeId: params.currentNodeId,
+    graph: params.graph,
+    maxDepth: params.maxDepth,
+    pathLimit: params.pathLimit,
+    ...(params.task === undefined ? {} : { task: params.task }),
+  });
+  const selectedNodeIds = uniqueStrings([
+    params.currentNodeId,
+    ...paths.flatMap((candidate) => candidate.nodeIds),
+  ]).slice(0, params.nodeLimit);
+  const selectedEdgeIds = new Set(paths.flatMap((candidate) => candidate.edgeIds));
+  const selectedTransitionIds = new Set(paths.flatMap((candidate) => candidate.stateTransitionIds));
+
+  const relevantPages = selectedNodeIds
+    .map((nodeId) => params.graph.nodes?.find((node) => node.nodeId === nodeId))
+    .filter(isRuntimeRouteGraphNode)
+    .map((node) => summarizeRuntimeRouteGraphNode(node));
+  const routeCandidates = (params.graph.edges ?? [])
+    .filter((edge) => selectedEdgeIds.has(edge.edgeId))
+    .map((edge) => summarizeRuntimeRouteGraphEdge(edge, params.graph.actions ?? []));
+  const stateTransitions = (params.graph.stateTransitions ?? [])
+    .filter((transition) => selectedTransitionIds.has(transition.transitionId))
+    .map(summarizeRuntimeRouteGraphStateTransition);
+
+  return {
+    action: 'routeGraph',
+    mode: 'plan',
+    status: 'planned',
+    generatedAt: params.generatedAt,
+    skillId: params.skillId ?? null,
+    skillDir: params.skillDir ?? null,
+    graphPath: params.graphPath,
+    task: params.task ?? null,
+    currentNodeId: params.currentNodeId,
+    snapshotAuthority:
+      'RouteGraph plan is assistive only. Live BrowserOS observations remain authoritative.',
+    candidatePaths: paths,
+    relevantPages,
+    routeCandidates,
+    stateTransitions,
+    planningBrief: {
+      currentNodeId: params.currentNodeId,
+      task: params.task ?? null,
+      selectedPath:
+        paths[0] === undefined
+          ? null
+          : {
+              intent: paths[0].intent,
+              nodeIds: paths[0].nodeIds,
+              edgeIds: paths[0].edgeIds,
+              stateTransitionIds: paths[0].stateTransitionIds,
+              warnings: paths[0].warnings,
+            },
+      pages: relevantPages.map((page) => ({
+        nodeId: page.nodeId,
+        displayName: page.displayName,
+        businessDomain: page.businessDomain,
+        risk: page.risk,
+      })),
+      routes: routeCandidates.map((route) => ({
+        edgeId: route.edgeId,
+        from: route.from,
+        to: route.to,
+        action: route.action,
+        nativeTool: route.nativeTool,
+        risk: route.risk,
+        requiresConfirmation: route.requiresConfirmation,
+      })),
+      samePageStates: stateTransitions.map((transition) => ({
+        transitionId: transition.transitionId,
+        nodeId: transition.nodeId,
+        trigger: transition.trigger,
+        risk: transition.risk,
+      })),
+    },
+    next: {
+      enableObserveAssist: {
+        action: 'routeGraph',
+        args: {
+          mode: 'enable',
+          ...(params.skillDir === undefined ? {} : { skillDir: params.skillDir }),
+          graphPath: params.graphPath,
+        },
+      },
+      observeLivePage:
+        'Call get_active_page and take_snapshot next; use the live snapshot to validate this plan before acting.',
+    },
+  };
+}
+
+function selectRuntimeRouteGraphPaths(params: {
+  currentNodeId: string;
+  graph: RuntimeRouteGraph;
+  maxDepth: number;
+  pathLimit: number;
+  task?: string;
+}): RuntimeRouteGraphPathCandidate[] {
+  const nodes = params.graph.nodes ?? [];
+  const edges = params.graph.edges ?? [];
+  const nodeById = new Map(nodes.map((node) => [node.nodeId, node]));
+  if (!nodeById.has(params.currentNodeId)) {
+    return [];
+  }
+
+  const edgeById = new Map(edges.map((edge) => [edge.edgeId, edge]));
+  const taskTerms = tokenizeRuntimeRouteGraphTask(params.task);
+  const scoredNodes = new Map(
+    nodes.map((node) => [node.nodeId, scoreRuntimeRouteGraphNode(params.graph, node, taskTerms)]),
+  );
+  const adjacency = new Map<string, RuntimeRouteGraphEdge[]>();
+  for (const edge of edges) {
+    const bucket = adjacency.get(edge.from) ?? [];
+    bucket.push(edge);
+    adjacency.set(edge.from, bucket);
+  }
+
+  const queue: Array<{
+    edgeIds: string[];
+    nodeIds: string[];
+    riskPenalty: number;
+  }> = [{ edgeIds: [], nodeIds: [params.currentNodeId], riskPenalty: 0 }];
+  const paths: Array<{
+    edgeIds: string[];
+    nodeIds: string[];
+    riskPenalty: number;
+    score: number;
+  }> = [];
+
+  while (queue.length > 0) {
+    const candidate = queue.shift();
+    if (candidate === undefined) {
+      break;
+    }
+    const nodeId = candidate.nodeIds.at(-1);
+    if (nodeId === undefined) {
+      continue;
+    }
+    const depth = candidate.edgeIds.length;
+    if (depth > 0) {
+      const targetScore = scoredNodes.get(nodeId)?.score ?? 0;
+      const edgeScore = candidate.edgeIds.reduce(
+        (score, edgeId) =>
+          score + scoreRuntimeRouteGraphEdge(edgeById.get(edgeId), taskTerms),
+        0,
+      );
+      const score = targetScore + edgeScore - candidate.riskPenalty - depth * 2;
+      if (score > 0 || taskTerms.length === 0) {
+        paths.push({ ...candidate, score });
+      }
+    }
+    if (depth >= params.maxDepth) {
+      continue;
+    }
+    for (const edge of adjacency.get(nodeId) ?? []) {
+      if (candidate.nodeIds.includes(edge.to)) {
+        continue;
+      }
+      queue.push({
+        edgeIds: [...candidate.edgeIds, edge.edgeId],
+        nodeIds: [...candidate.nodeIds, edge.to],
+        riskPenalty: candidate.riskPenalty + runtimeRouteGraphRiskPenalty(edge.risk),
+      });
+    }
+  }
+
+  return paths
+    .sort((left, right) => right.score - left.score || left.edgeIds.length - right.edgeIds.length)
+    .slice(0, params.pathLimit)
+    .map((pathCandidate) => {
+      const targetNodeId = pathCandidate.nodeIds.at(-1) ?? params.currentNodeId;
+      const firstEdge = edgeById.get(pathCandidate.edgeIds[0] ?? '');
+      const targetNode = nodeById.get(targetNodeId);
+      const stateTransitionIds = selectRuntimeRouteGraphStateTransitions({
+        graph: params.graph,
+        nodeIds: pathCandidate.nodeIds,
+        taskTerms,
+      });
+      const riskyEdges = pathCandidate.edgeIds
+        .map((edgeId) => edgeById.get(edgeId))
+        .filter((edge): edge is RuntimeRouteGraphEdge => edge !== undefined && isHighRiskRuntimeRouteGraph(edge.risk));
+
+      return {
+        pathId: `path.${pathCandidate.nodeIds.join('__')}`,
+        intent: firstEdge?.action ?? targetNode?.businessDomain ?? null,
+        targetNodeId,
+        nodeIds: pathCandidate.nodeIds,
+        edgeIds: pathCandidate.edgeIds,
+        stateTransitionIds,
+        score: Math.round(pathCandidate.score * 100) / 100,
+        reason:
+          scoredNodes.get(targetNodeId)?.reason ??
+          'best available graph path from the current node',
+        warnings: riskyEdges.map(
+          (edge) => `${edge.action ?? edge.edgeId} crosses ${edge.risk} and may require confirmation`,
+        ),
+      };
+    });
+}
+
+function summarizeRuntimeRouteGraphNode(node: RuntimeRouteGraphNode): Record<string, unknown> {
+  return {
+    nodeId: node.nodeId,
+    displayName: node.displayName ?? node.nodeId,
+    businessDomain: node.businessDomain ?? null,
+    risk: node.risk ?? null,
+    fields: node.fields ?? [],
+    supportedActions: node.supportedActions ?? [],
+    match: {
+      urlPatterns: node.match?.urlPatterns ?? [],
+      titleHints: node.match?.titleHints ?? [],
+      landmarks: node.match?.landmarks ?? [],
+    },
+  };
+}
+
+function summarizeRuntimeRouteGraphEdge(
+  edge: RuntimeRouteGraphEdge,
+  actions: readonly RuntimeRouteGraphAction[],
+): Record<string, unknown> {
+  const action = actions.find((candidate) => candidate.actionId === edge.action);
+  return {
+    edgeId: edge.edgeId,
+    from: edge.from,
+    to: edge.to,
+    action: edge.action ?? null,
+    nativeTool: edge.nativeTool ?? action?.nativeTool ?? null,
+    targetHint: edge.targetHint ?? null,
+    risk: edge.risk ?? action?.risk ?? null,
+    requiresConfirmation: action?.requiresConfirmation === true || isHighRiskRuntimeRouteGraph(edge.risk),
+    waitFor: edge.waitFor ?? null,
+    recovery: edge.recovery ?? [],
+  };
+}
+
+function summarizeRuntimeRouteGraphStateTransition(
+  transition: RuntimeRouteGraphStateTransition,
+): Record<string, unknown> {
+  return {
+    transitionId: transition.transitionId,
+    nodeId: transition.nodeId,
+    trigger: transition.trigger ?? null,
+    type: transition.type ?? null,
+    targetState: transition.targetState ?? null,
+    modelRole: transition.modelRole ?? null,
+    locatorHints: transition.locatorHints ?? [],
+    progressEvidence: transition.progressEvidence ?? [],
+    targetStateEvidence: transition.targetStateEvidence ?? [],
+    risk: transition.risk ?? null,
+    waitFor: transition.waitFor ?? null,
+  };
+}
+
+function selectRuntimeRouteGraphStateTransitions(params: {
+  graph: RuntimeRouteGraph;
+  nodeIds: readonly string[];
+  taskTerms: readonly string[];
+}): string[] {
+  const nodeIdSet = new Set(params.nodeIds);
+  const selected: string[] = [];
+  for (const transition of params.graph.stateTransitions ?? []) {
+    if (!nodeIdSet.has(transition.nodeId)) {
+      continue;
+    }
+    const score = scoreRuntimeRouteGraphText(params.taskTerms, [
+      transition.transitionId,
+      transition.trigger,
+      transition.targetState,
+      transition.modelRole,
+      ...(transition.progressEvidence ?? []),
+      ...(transition.targetStateEvidence ?? []),
+    ]);
+    if (score > 0 || selected.length === 0) {
+      selected.push(transition.transitionId);
+    }
+    if (selected.length >= 6) {
+      break;
+    }
+  }
+  return selected;
+}
+
+function scoreRuntimeRouteGraphNode(
+  graph: RuntimeRouteGraph,
+  node: RuntimeRouteGraphNode,
+  taskTerms: readonly string[],
+): { reason: string | null; score: number } {
+  const sources = (graph.informationSources ?? [])
+    .filter((source) => source.pageNode === node.nodeId)
+    .flatMap((source) => [source.object, ...(source.provides ?? [])]);
+  const score =
+    scoreRuntimeRouteGraphText(taskTerms, [
+      node.nodeId,
+      node.displayName,
+      node.businessDomain,
+      ...(node.fields ?? []),
+      ...(node.supportedActions ?? []),
+      ...(node.match?.urlPatterns ?? []),
+      ...(node.match?.titleHints ?? []),
+      ...(node.match?.landmarks ?? []),
+      ...(node.match?.landmarkGroups ?? []).flat(),
+      ...sources,
+    ]) - runtimeRouteGraphRiskPenalty(node.risk);
+
+  return {
+    reason: score > 0 ? 'task terms match graph node capabilities and landmarks' : null,
+    score,
+  };
+}
+
+function scoreRuntimeRouteGraphEdge(
+  edge: RuntimeRouteGraphEdge | undefined,
+  taskTerms: readonly string[],
+): number {
+  if (edge === undefined) {
+    return 0;
+  }
+  return scoreRuntimeRouteGraphText(taskTerms, [
+    edge.edgeId,
+    edge.action,
+    edge.targetHint,
+    edge.to,
+    edge.waitFor?.urlPattern,
+    ...(edge.waitFor?.landmarks ?? []),
+  ]);
+}
+
+function scoreRuntimeRouteGraphText(taskTerms: readonly string[], values: readonly unknown[]): number {
+  const text = normalizeRuntimeRouteGraphText(values.join(' '));
+  if (!text || taskTerms.length === 0) {
+    return 0;
+  }
+  let score = 0;
+  for (const term of taskTerms) {
+    if (text.includes(term)) {
+      score += term.length >= 3 ? 12 : 8;
+    }
+  }
+  return score;
+}
+
+function tokenizeRuntimeRouteGraphTask(task: unknown): string[] {
+  const text = normalizeRuntimeRouteGraphText(task);
+  const terms = new Set<string>();
+  for (const token of text.split(/[^0-9a-z\u4e00-\u9fff]+/u)) {
+    if (token.length >= 2) {
+      terms.add(token);
+    }
+  }
+  for (const char of text.match(/[\u4e00-\u9fff]/gu) ?? []) {
+    terms.add(char);
+  }
+  for (let index = 0; index < text.length - 1; index += 1) {
+    const pair = text.slice(index, index + 2);
+    if (/^[\u4e00-\u9fff]{2}$/u.test(pair)) {
+      terms.add(pair);
+    }
+  }
+  return [...terms].filter((term) => !isWeakRuntimeRouteGraphTerm(term));
+}
+
+function isWeakRuntimeRouteGraphTerm(term: string): boolean {
+  return new Set(['一个', '一件', '一下', '查看', '帮我', '进行', '商品']).has(term);
+}
+
+function normalizeRuntimeRouteGraphText(value: unknown): string {
+  return String(value ?? '')
+    .trim()
+    .toLowerCase();
+}
+
+function runtimeRouteGraphRiskPenalty(risk: unknown): number {
+  return isHighRiskRuntimeRouteGraph(risk) ? 8 : 0;
+}
+
+function isHighRiskRuntimeRouteGraph(risk: unknown): boolean {
+  return risk === 'L2' || risk === 'L3' || risk === 'L4';
+}
+
+function isRuntimeRouteGraphNode(value: RuntimeRouteGraphNode | undefined): value is RuntimeRouteGraphNode {
+  return value !== undefined;
+}
+
+function uniqueStrings(values: readonly string[]): string[] {
+  return [...new Set(values.filter((value) => value.length > 0))];
 }
 
 function executeBrowserOSRouteGraphTool(
@@ -9206,20 +9864,21 @@ function executeBrowserOSRouteGraphTool(
   toolCallId: string,
   rawParams: Record<string, unknown>,
   args: Record<string, unknown>,
-): TextToolResult<Record<string, unknown>> {
+): TextToolResult<Record<string, unknown>> | Promise<TextToolResult<Record<string, unknown>>> {
   const mode = readRouteGraphMode(rawParams, args);
   if (mode === undefined) {
     return createBrowserOSGatewayFailure('browseros routeGraph mode is not supported', {
-      supportedModes: ['status', 'enable', 'disable', 'build'],
+      supportedModes: ['status', 'enable', 'disable', 'build', 'plan'],
     });
   }
 
   if (mode === 'enable') {
     const now = executionContext.now().toISOString();
     const skillId = readGatewayString(rawParams, args, 'skillId');
-    const skillDir = readGatewayString(rawParams, args, 'skillDir') ?? 'skills/pdd-shop';
+    const skillDir = readGatewayString(rawParams, args, 'skillDir') ?? DEFAULT_ROUTE_GRAPH_SKILL_DIR;
     const graphPath =
-      readGatewayString(rawParams, args, 'graphPath') ?? `${skillDir}/page-graph.json`;
+      readGatewayString(rawParams, args, 'graphPath') ?? defaultRouteGraphPathForSkillDir(skillDir);
+    const routeMapSelection = readRouteMapSelectionMode(rawParams, args);
 
     executionContext.routeGraphAssist.enabled = true;
     executionContext.routeGraphAssist.mode = 'observe-only';
@@ -9231,6 +9890,11 @@ function executeBrowserOSRouteGraphTool(
     }
     executionContext.routeGraphAssist.skillDir = skillDir;
     executionContext.routeGraphAssist.graphPath = graphPath;
+    if (routeMapSelection === undefined) {
+      delete executionContext.routeGraphAssist.routeMapSelection;
+    } else {
+      executionContext.routeGraphAssist.routeMapSelection = routeMapSelection;
+    }
 
     const payload = {
       action: 'routeGraph',
@@ -9241,6 +9905,7 @@ function executeBrowserOSRouteGraphTool(
         'Observation tools now may attach observe-only PageGraph/RouteMap metadata for this session. BrowserOS snapshots remain authoritative.',
       next: {
         inspect: { action: 'routeGraph', args: { mode: 'status' } },
+        plan: { action: 'routeGraph', args: { mode: 'plan', task: '<user task>' } },
         useDuringTask:
           'Continue normal BrowserOS calls. get_active_page and take_snapshot can carry routeMapPlanningBrief when a provider is configured.',
         disable: { action: 'routeGraph', args: { mode: 'disable' } },
@@ -9302,31 +9967,34 @@ function executeBrowserOSRouteGraphTool(
   if (isParamFailure(identity)) {
     return failedOpenClawResult(identity);
   }
-  const resolved = resolveBrowserOSOpenClawEnvironmentConfig(configResult.value, envId, identity);
-  if (!resolved.ok) {
-    return failedOpenClawResult({
-      error: resolved.error,
-      toolName: BROWSEROS_OPENCLAW_TOOL_NAME,
-      ...optionalEnvId(resolved.envId ?? envId),
-      details: resolved.details,
-    });
+  let envConfig = getBrowserOSOpenClawRootEnvironmentConfig(configResult.value);
+  if (envId !== undefined || identity !== undefined) {
+    const resolved = resolveBrowserOSOpenClawEnvironmentConfig(configResult.value, envId, identity);
+    if (!resolved.ok) {
+      return failedOpenClawResult({
+        error: resolved.error,
+        toolName: BROWSEROS_OPENCLAW_TOOL_NAME,
+        ...optionalEnvId(resolved.envId ?? envId),
+        details: resolved.details,
+      });
+    }
+    envConfig = resolved.config;
   }
 
-  const envConfig = resolved.config;
   const configuredEvidence = envConfig.pageGraphEvidence;
   const skillDir =
     readGatewayString(rawParams, args, 'skillDir') ??
-    executionContext.routeGraphAssist.skillDir ??
-    configuredEvidence?.skillDir ??
-    (configuredEvidence?.skillId === undefined
-      ? undefined
-      : `skills/${configuredEvidence.skillId}`) ??
-    'skills/pdd-shop';
+      executionContext.routeGraphAssist.skillDir ??
+      configuredEvidence?.skillDir ??
+      (configuredEvidence?.skillId === undefined
+        ? undefined
+        : `skills/${configuredEvidence.skillId}`) ??
+    DEFAULT_ROUTE_GRAPH_SKILL_DIR;
   const graphPath =
     readGatewayString(rawParams, args, 'graphPath') ??
     executionContext.routeGraphAssist.graphPath ??
     configuredEvidence?.graphPath ??
-    `${skillDir}/page-graph.json`;
+    defaultRouteGraphPathForSkillDir(skillDir);
   const requestedGoal = readGatewayString(rawParams, args, 'goal');
   const requestedBrain = readGatewayString(rawParams, args, 'brain');
   const mcpUrl = deriveBrowserOSMcpUrl(envConfig);
@@ -9366,6 +10034,17 @@ function executeBrowserOSRouteGraphTool(
     });
   }
 
+  if (mode === 'plan') {
+    return executeBrowserOSRouteGraphPlanTool({
+      args,
+      executionContext,
+      graphPath,
+      rawParams,
+      skillDir,
+      toolCallId,
+    });
+  }
+
   const payload = {
     action: 'routeGraph',
     mode,
@@ -9380,12 +10059,19 @@ function executeBrowserOSRouteGraphTool(
       ...(configuredEvidence?.graphPath === undefined
         ? {}
         : { graphPath: configuredEvidence.graphPath }),
+      ...(configuredEvidence?.routeMapSelection === undefined
+        ? {}
+        : { routeMapSelection: configuredEvidence.routeMapSelection }),
     },
     graphPath,
     next: {
       enable: {
         action: 'routeGraph',
         args: nextEnableArgs,
+      },
+      plan: {
+        action: 'routeGraph',
+        args: { mode: 'plan', skillDir, graphPath, task: '<user task>' },
       },
       buildPersistentGraph: { action: 'routeGraph', args: { mode: 'build', skillDir } },
       disable: { action: 'routeGraph', args: { mode: 'disable' } },

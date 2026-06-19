@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "ontologyId": "ecommerce-core",
+  "intents": [
+    {
+      "intentId": "read_product_summary",
+      "businessObject": "product",
+      "mode": "read_only",
+      "risk": "L1"
+    },
+    {
+      "intentId": "read_order_summary",
+      "businessObject": "order",
+      "mode": "read_only",
+      "risk": "L1"
+    },
+    {
+      "intentId": "read_logistics_summary",
+      "businessObject": "logistics_package",
+      "mode": "read_only",
+      "risk": "L1"
+    },
+    {
+      "intentId": "read_after_sale_summary",
+      "businessObject": "after_sale",
+      "mode": "read_only",
+      "risk": "L1"
+    },
+    {
+      "intentId": "read_analytics_summary",
+      "businessObject": "analytics",
+      "mode": "read_only",
+      "risk": "L1"
+    },
+    {
+      "intentId": "read_inventory_summary",
+      "businessObject": "inventory",
+      "mode": "read_only",
+      "risk": "L1"
+    },
+    {
+      "intentId": "read_promotion_summary",
+      "businessObject": "promotion",
+      "mode": "read_only",
+      "risk": "L1"
+    },
+    {
+      "intentId": "read_review_summary",
+      "businessObject": "review",
+      "mode": "read_only",
+      "risk": "L1"
+    },
+    {
+      "intentId": "read_settlement_summary",
+      "businessObject": "settlement",
+      "mode": "read_only",
+      "risk": "L1"
+    },
+    {
+      "intentId": "read_shop_overview",
+      "businessObject": "shop_overview",
+      "mode": "read_only",
+      "risk": "L1"
+    }
+  ]
+}

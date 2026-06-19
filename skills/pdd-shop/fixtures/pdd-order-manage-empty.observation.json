@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "observationId": "obs-pdd-order-manage-empty-001",
+  "capturedAt": "2026-06-09T03:05:00.000Z",
+  "platform": "pdd",
+  "envId": "env-fixture-pdd-shop-a",
+  "shop": {
+    "displayName": "PDD Fixture Shop A",
+    "shopId": "pdd-shop-fixture-a",
+    "accountId": "pdd-acct-fixture-a",
+    "region": "CN"
+  },
+  "page": {
+    "pageId": 19,
+    "url": "https://mms.pinduoduo.com/orders/list?msfrom=mms_sidenav",
+    "title": "订单查询",
+    "pageKey": "order_manage",
+    "readyState": "complete"
+  },
+  "snapshot": {
+    "sourceTool": "take_snapshot",
+    "text": "订单查询 全部订单(0) 待付款(0) 待发货(0) 待收货(0) 订单号/商品ID/收件人 订单编号 订单状态 实收金额 操作 没有查询到符合要求的订单",
+    "lines": [
+      "[8401] link \"订单查询\"",
+      "[8402] tab \"全部订单(0)\"",
+      "[8403] tab \"待付款(0)\"",
+      "[8404] tab \"待发货(0)\"",
+      "[8405] tab \"待收货(0)\"",
+      "[8406] textbox \"订单号/商品ID/收件人\"",
+      "[8407] columnheader \"订单编号\"",
+      "[8408] columnheader \"订单状态\"",
+      "[8409] columnheader \"实收金额\"",
+      "[8410] columnheader \"操作\"",
+      "- StaticText \"没有查询到符合要求的订单\""
+    ],
+    "truncated": false,
+    "tokenEstimate": 72
+  },
+  "landmarks": [
+    {
+      "kind": "link",
+      "text": "订单查询",
+      "confidence": 1
+    },
+    {
+      "kind": "tab",
+      "text": "全部订单(0)",
+      "confidence": 1
+    },
+    {
+      "kind": "tab",
+      "text": "待付款(0)",
+      "confidence": 1
+    },
+    {
+      "kind": "tab",
+      "text": "待发货(0)",
+      "confidence": 1
+    },
+    {
+      "kind": "tab",
+      "text": "待收货(0)",
+      "confidence": 1
+    },
+    {
+      "kind": "textbox",
+      "text": "订单号/商品ID/收件人",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "订单编号",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "订单状态",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "实收金额",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "操作",
+      "confidence": 1
+    },
+    {
+      "kind": "text",
+      "text": "没有查询到符合要求的订单",
+      "confidence": 1
+    }
+  ],
+  "tables": [
+    {
+      "tableId": "order_manage_visible_rows",
+      "columns": ["订单编号", "订单状态", "实收金额", "操作"],
+      "rows": [],
+      "rowCount": 0,
+      "extractionMethod": "snapshot"
+    }
+  ],
+  "redaction": {
+    "status": "not_needed",
+    "policyId": "fixture-edge-redaction-v1",
+    "maskedKinds": []
+  },
+  "source": {
+    "toolCallIds": [
+      "tool-call-pdd-order-empty-active-page-001",
+      "tool-call-pdd-order-empty-snapshot-001"
+    ],
+    "nativeTools": ["get_active_page", "take_enhanced_snapshot"]
+  }
+}

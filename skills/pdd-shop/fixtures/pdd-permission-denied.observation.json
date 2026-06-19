@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "observationId": "obs-pdd-permission-denied-001",
+  "capturedAt": "2026-06-09T02:20:00.000Z",
+  "platform": "pdd",
+  "envId": "env-fixture-pdd-shop-a",
+  "shop": {
+    "displayName": "PDD Fixture Shop A",
+    "shopId": "pdd-shop-fixture-a",
+    "accountId": "pdd-acct-fixture-a",
+    "region": "CN"
+  },
+  "page": {
+    "pageId": 12,
+    "url": "https://mms.pinduoduo.com/pdd/account/permission",
+    "title": "权限不足 - 拼多多商家后台",
+    "pageKey": "unknown",
+    "readyState": "complete"
+  },
+  "snapshot": {
+    "sourceTool": "take_snapshot",
+    "text": "权限不足 当前账号暂无访问权限 请联系主账号管理员",
+    "lines": [
+      "[8401] heading \"权限不足\"",
+      "[8402] text \"当前账号暂无访问权限\"",
+      "[8403] text \"请联系主账号管理员\"",
+      "[8404] link \"返回首页\""
+    ],
+    "truncated": false,
+    "tokenEstimate": 28
+  },
+  "landmarks": [
+    {
+      "kind": "heading",
+      "text": "权限不足",
+      "confidence": 1
+    },
+    {
+      "kind": "text",
+      "text": "当前账号暂无访问权限",
+      "confidence": 1
+    },
+    {
+      "kind": "link",
+      "text": "返回首页",
+      "confidence": 1
+    }
+  ],
+  "redaction": {
+    "status": "applied",
+    "policyId": "fixture-edge-redaction-v1",
+    "maskedKinds": ["custom"]
+  },
+  "source": {
+    "toolCallIds": [
+      "tool-call-pdd-permission-active-page-001",
+      "tool-call-pdd-permission-snapshot-001"
+    ],
+    "nativeTools": ["get_active_page", "take_enhanced_snapshot"]
+  }
+}

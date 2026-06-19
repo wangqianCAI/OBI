@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "runId": "run-fixture-pdd-order-manage-001",
+  "taskId": "task-fixture-pdd-order-summary",
+  "observationId": "obs-pdd-order-manage-001",
+  "capturedAt": "2026-06-09T02:05:00.000Z",
+  "platform": "pdd",
+  "envId": "env-fixture-pdd-shop-a",
+  "shop": {
+    "displayName": "PDD Fixture Shop A",
+    "shopId": "pdd-shop-fixture-a",
+    "accountId": "pdd-acct-fixture-a",
+    "region": "CN"
+  },
+  "toolResults": {
+    "get_active_page": {
+      "toolCallId": "tool-call-pdd-order-active-page-001",
+      "nativeTool": "get_active_page",
+      "structuredContent": {
+        "page": {
+          "pageId": 9,
+          "url": "https://mms.pinduoduo.com/pdd/orders/list",
+          "title": "订单管理 - 拼多多商家后台",
+          "isLoading": false
+        }
+      }
+    },
+    "take_snapshot": {
+      "toolCallId": "tool-call-pdd-order-snapshot-001",
+      "nativeTool": "take_enhanced_snapshot",
+      "structuredContent": {
+        "snapshot": {
+          "text": "订单管理 全部 26 待发货 7 已完成 14 订单编号 订单状态 实收金额 操作 ORD-202606090001 status pending shipment amount 128.00 ORD-202606090002 status completed amount 56.00 ORD-202606090003 status 平台审核中 amount 72.00",
+          "lines": [
+            "[8101] heading \"订单管理\"",
+            "[8102] tab \"全部 26\"",
+            "[8103] tab \"待发货 7\"",
+            "[8104] tab \"已完成 14\"",
+            "[8105] columnheader \"订单编号\"",
+            "[8106] columnheader \"订单状态\"",
+            "[8107] columnheader \"实收金额\"",
+            "[8108] columnheader \"操作\"",
+            "[8109] row \"ORD-202606090001 status pending shipment amount 128.00\"",
+            "[8110] row \"ORD-202606090002 status completed amount 56.00\"",
+            "[8111] row \"ORD-202606090003 status 平台审核中 amount 72.00\""
+          ],
+          "truncated": false
+        }
+      }
+    }
+  },
+  "derived": {
+    "pageKey": "order_manage",
+    "landmarks": [
+      {
+        "kind": "heading",
+        "text": "订单管理",
+        "confidence": 1
+      },
+      {
+        "kind": "tab",
+        "text": "全部 26",
+        "confidence": 1
+      },
+      {
+        "kind": "tab",
+        "text": "待发货 7",
+        "confidence": 1
+      },
+      {
+        "kind": "tab",
+        "text": "已完成 14",
+        "confidence": 1
+      },
+      {
+        "kind": "column",
+        "text": "订单编号",
+        "confidence": 1
+      },
+      {
+        "kind": "column",
+        "text": "订单状态",
+        "confidence": 1
+      },
+      {
+        "kind": "column",
+        "text": "实收金额",
+        "confidence": 1
+      },
+      {
+        "kind": "column",
+        "text": "操作",
+        "confidence": 1
+      }
+    ],
+    "tables": [
+      {
+        "tableId": "order_manage_visible_rows",
+        "columns": ["订单编号", "订单状态", "实收金额", "操作"],
+        "rows": [
+          {
+            "orderId": "ORDER_ID_MASKED",
+            "statusFamily": "pending_shipment",
+            "statusRaw": "pending shipment"
+          },
+          {
+            "orderId": "ORDER_ID_MASKED",
+            "statusFamily": "completed",
+            "statusRaw": "completed"
+          },
+          {
+            "orderId": "ORDER_ID_MASKED",
+            "statusFamily": "visible_unclassified",
+            "statusRaw": "平台审核中"
+          }
+        ],
+        "rowCount": 3,
+        "extractionMethod": "snapshot"
+      }
+    ]
+  },
+  "redaction": {
+    "status": "applied",
+    "policyId": "fixture-edge-redaction-v1",
+    "maskedKinds": ["order_id", "price"]
+  },
+  "metrics": {
+    "snapshotTokenEstimate": 88
+  }
+}

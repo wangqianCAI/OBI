@@ -1,0 +1,1664 @@
+{
+  "schemaVersion": 1,
+  "platform": "pdd",
+  "businessObjects": {
+    "product": {
+      "fields": [
+        "sku",
+        "title",
+        "status",
+        "stock",
+        "price",
+        "visible_product_name",
+        "visible_price",
+        "visible_heat",
+        "visible_tag"
+      ]
+    },
+    "order": {
+      "fields": [
+        "order_id",
+        "order_status_raw",
+        "order_status_family",
+        "payment_amount"
+      ]
+    },
+    "logistics_package": {
+      "fields": [
+        "package_id",
+        "tracking_number",
+        "order_id",
+        "delivery_status_raw",
+        "delivery_status_family",
+        "carrier"
+      ]
+    },
+    "after_sale": {
+      "fields": [
+        "case_id",
+        "case_status_raw",
+        "case_status_family",
+        "order_id"
+      ]
+    },
+    "analytics": {
+      "fields": [
+        "metric_name",
+        "metric_value",
+        "date_range",
+        "trend"
+      ]
+    },
+    "promotion": {
+      "fields": [
+        "campaign_id",
+        "campaign_name",
+        "status",
+        "budget"
+      ]
+    },
+    "review": {
+      "fields": [
+        "review_id",
+        "rating",
+        "review_status_raw",
+        "service_name",
+        "order_id"
+      ]
+    },
+    "settlement": {
+      "fields": [
+        "account_balance",
+        "transaction_id",
+        "settlement_status_raw",
+        "withdrawal_status_raw",
+        "amount"
+      ]
+    },
+    "shop_overview": {
+      "fields": [
+        "product_count",
+        "order_count",
+        "package_count",
+        "delivery_failed_count"
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "nodeId": "pdd.home.dashboard",
+      "displayName": "PDD Home Dashboard",
+      "businessDomain": "shop_overview",
+      "risk": "L1",
+      "match": {
+        "urlPatterns": [
+          "/home"
+        ],
+        "titleHints": [
+          "首页"
+        ],
+        "landmarks": [
+          "后台首页",
+          "发布新商品",
+          "订单查询",
+          "包裹中心"
+        ],
+        "landmarkGroups": [
+          [
+            "后台首页",
+            "发布新商品",
+            "订单查询",
+            "包裹中心"
+          ],
+          [
+            "首页",
+            "发布新商品",
+            "商品列表",
+            "订单查询"
+          ]
+        ]
+      },
+      "fields": [
+        "product_count",
+        "order_count",
+        "package_count"
+      ],
+      "supportedActions": [
+        "read_home_dashboard_summary",
+        "open_product_manage",
+        "open_product_opportunity",
+        "open_product_publish_entry",
+        "open_order_manage",
+        "open_after_sale_manage",
+        "open_review_manage"
+      ]
+    },
+    {
+      "nodeId": "pdd.product.manage",
+      "displayName": "PDD Product Manage",
+      "businessDomain": "product",
+      "risk": "L1",
+      "match": {
+        "urlPatterns": [
+          "/goods/list",
+          "/goods/goods_list"
+        ],
+        "titleHints": [
+          "商品管理",
+          "商品列表"
+        ],
+        "landmarks": [
+          "商品管理",
+          "在售 18",
+          "商品名称或ID",
+          "库存",
+          "操作"
+        ],
+        "landmarkGroups": [
+          [
+            "商品管理",
+            "在售 18",
+            "商品名称或ID",
+            "库存",
+            "操作"
+          ],
+          [
+            "商品列表",
+            "商品信息",
+            "价格(元)",
+            "总库存",
+            "操作"
+          ]
+        ]
+      },
+      "fields": [
+        "sku",
+        "title",
+        "status",
+        "stock"
+      ],
+      "supportedActions": [
+        "read_product_manage_summary",
+        "search_products",
+        "open_product_edit"
+      ]
+    },
+    {
+      "nodeId": "pdd.product.edit",
+      "displayName": "PDD Product Edit",
+      "businessDomain": "product",
+      "risk": "L2",
+      "match": {
+        "urlPatterns": [
+          "/goods/edit",
+          "/goods/goods_add"
+        ],
+        "titleHints": [
+          "编辑商品",
+          "拼多多 商家后台"
+        ],
+        "landmarks": [
+          "编辑商品",
+          "商品标题",
+          "SKU",
+          "价格",
+          "库存",
+          "保存草稿"
+        ],
+        "landmarkGroups": [
+          [
+            "编辑商品",
+            "商品标题",
+            "价格",
+            "保存草稿"
+          ],
+          [
+            "商品标题",
+            "定价",
+            "保存草稿",
+            "提交并上架"
+          ]
+        ]
+      },
+      "fields": [
+        "sku",
+        "title",
+        "stock",
+        "price"
+      ],
+      "supportedActions": [
+        "read_product_edit_form",
+        "save_product_draft"
+      ]
+    },
+    {
+      "nodeId": "pdd.product.category_select",
+      "displayName": "PDD Product Publish Category Select",
+      "businessDomain": "product",
+      "risk": "L1",
+      "match": {
+        "urlPatterns": [
+          "/goods/category"
+        ],
+        "titleHints": [
+          "发布新商品"
+        ],
+        "landmarks": [
+          "发布新商品",
+          "请输入关键词搜索分类",
+          "确认发布该类商品"
+        ],
+        "landmarkGroups": [
+          [
+            "发布新商品",
+            "请输入关键词搜索分类",
+            "确认发布该类商品"
+          ],
+          [
+            "发布新商品",
+            "选择分类",
+            "确认发布该类商品"
+          ],
+          [
+            "请输入关键词搜索分类",
+            "选择分类",
+            "确认发布该类商品"
+          ]
+        ]
+      },
+      "fields": [
+        "category_search",
+        "visible_category_options",
+        "selected_category_path",
+        "publish_confirmation_boundary"
+      ],
+      "interactionPatterns": [
+        {
+          "patternId": "pdd.product.category_select.category-picker",
+          "type": "hierarchical_picker",
+          "purpose": "select_product_category",
+          "scope": "in_page",
+          "stateChange": "in_page_partial_update",
+          "modelRole": "Use the live snapshot and task text to choose search or visible category navigation; do not assume a fixed category path.",
+          "strategyHints": [
+            "Prefer the category search box when the task names a clear product type.",
+            "Visible category clicks may update the adjacent subcategory area without changing the URL.",
+            "After a scoped category click, inspect nearby option, breadcrumb, and button evidence before requesting a full page snapshot."
+          ],
+          "locatorHints": [
+            {
+              "kind": "textbox",
+              "text": "请输入关键词搜索分类",
+              "description": "category search input"
+            },
+            {
+              "kind": "text",
+              "description": "visible category or subcategory option"
+            },
+            {
+              "kind": "button",
+              "text": "确认发布该类商品",
+              "description": "confirmation boundary after the model has enough live evidence"
+            }
+          ],
+          "progressEvidence": [
+            "new subcategory options appear",
+            "selected category path or breadcrumb changes",
+            "confirmation button state changes"
+          ],
+          "targetStateEvidence": [
+            "selected category path is visible",
+            "confirm button is available for the selected path"
+          ],
+          "boundaryAction": {
+            "actionId": "confirm_product_category",
+            "risk": "L2",
+            "requiresConfirmation": true,
+            "hint": "Confirming the selected category enters the product edit flow; require explicit user confirmation before crossing this boundary."
+          }
+        }
+      ],
+      "supportedActions": [
+        "read_product_publish_category",
+        "confirm_product_category"
+      ]
+    },
+    {
+      "nodeId": "pdd.product.opportunity",
+      "displayName": "PDD Product Opportunity",
+      "businessDomain": "product",
+      "risk": "L1",
+      "match": {
+        "urlPatterns": [
+          "/goods/goods_list/chance"
+        ],
+        "titleHints": [
+          "机会商品"
+        ],
+        "landmarks": [
+          "机会商品",
+          "全部商品分类",
+          "查询",
+          "热度",
+          "价格"
+        ],
+        "landmarkGroups": [
+          [
+            "机会商品",
+            "全部商品分类",
+            "热度"
+          ],
+          [
+            "机会商品",
+            "查询",
+            "价格"
+          ]
+        ]
+      },
+      "fields": [
+        "visible_product_name",
+        "visible_price",
+        "visible_heat",
+        "visible_tag"
+      ],
+      "supportedActions": [
+        "read_opportunity_goods_cards"
+      ]
+    },
+    {
+      "nodeId": "pdd.order.manage",
+      "displayName": "PDD Order Manage",
+      "businessDomain": "order",
+      "risk": "L1",
+      "match": {
+        "urlPatterns": [
+          "/order/list",
+          "/orders/list"
+        ],
+        "titleHints": [
+          "订单管理",
+          "订单查询",
+          "拼多多 商家后台"
+        ],
+        "landmarks": [
+          "订单管理",
+          "全部 26",
+          "订单编号",
+          "订单状态",
+          "实收金额"
+        ],
+        "landmarkGroups": [
+          [
+            "订单管理",
+            "全部 26",
+            "订单编号",
+            "订单状态",
+            "实收金额"
+          ],
+          [
+            "订单查询",
+            "全部订单",
+            "待付款",
+            "待发货",
+            "待收货"
+          ]
+        ]
+      },
+      "fields": [
+        "order_id",
+        "order_status_raw",
+        "order_status_family",
+        "payment_amount"
+      ],
+      "supportedActions": [
+        "read_order_manage_summary",
+        "open_after_sale_manage"
+      ]
+    },
+    {
+      "nodeId": "pdd.logistics.manage",
+      "displayName": "PDD Logistics Manage",
+      "businessDomain": "logistics_package",
+      "risk": "L1",
+      "match": {
+        "urlPatterns": [
+          "/shipping/list",
+          "/express/package"
+        ],
+        "titleHints": [
+          "物流管理",
+          "包裹中心"
+        ],
+        "landmarks": [
+          "物流管理",
+          "全部包裹 9",
+          "包裹编号",
+          "快递单号",
+          "配送状态",
+          "承运商"
+        ],
+        "landmarkGroups": [
+          [
+            "物流管理",
+            "全部包裹 9",
+            "包裹编号",
+            "快递单号",
+            "配送状态",
+            "承运商"
+          ],
+          [
+            "包裹中心",
+            "发货包裹",
+            "运单编号",
+            "包裹状态",
+            "物流公司"
+          ]
+        ]
+      },
+      "fields": [
+        "package_id",
+        "tracking_number",
+        "order_id",
+        "delivery_status_raw",
+        "delivery_status_family",
+        "carrier"
+      ],
+      "supportedActions": [
+        "read_logistics_manage_summary",
+        "open_after_sale_manage"
+      ]
+    },
+    {
+      "businessDomain": "review",
+      "displayName": "Pdd Review Manage",
+      "fields": [
+        "review_id",
+        "rating",
+        "review_status_raw",
+        "service_name",
+        "order_id"
+      ],
+      "match": {
+        "landmarkGroups": [
+          [
+            "评价管理",
+            "评价列表",
+            "店铺评价分排名"
+          ],
+          [
+            "评价管理",
+            "评价列表",
+            "店铺评价分排名"
+          ]
+        ],
+        "landmarks": [
+          "评价管理",
+          "评价列表",
+          "店铺评价分排名"
+        ],
+        "titleHints": [
+          "评价管理"
+        ],
+        "urlPatterns": [
+          "/goods/evaluation/index"
+        ]
+      },
+      "nodeId": "pdd.review.manage",
+      "risk": "L1",
+      "supportedActions": []
+    },
+    {
+      "businessDomain": "promotion",
+      "displayName": "Pdd Promotion Full Site Marketing",
+      "fields": [],
+      "match": {
+        "landmarkGroups": [
+          [
+            "营销工具",
+            "添加全站营销商品",
+            "商品信息",
+            "活动状态",
+            "总优惠金额",
+            "单件预估实收(元)"
+          ]
+        ],
+        "landmarks": [
+          "营销工具",
+          "添加全站营销商品",
+          "商品信息",
+          "活动状态",
+          "总优惠金额",
+          "单件预估实收(元)"
+        ],
+        "titleHints": [
+          "营销工具"
+        ],
+        "urlPatterns": [
+          "/kit/full-site-marketing"
+        ]
+      },
+      "nodeId": "pdd.promotion.full_site_marketing",
+      "risk": "L1",
+      "supportedActions": []
+    },
+    {
+      "businessDomain": "analytics",
+      "displayName": "Pdd Analytics Service Data",
+      "fields": [],
+      "match": {
+        "landmarkGroups": [
+          [
+            "服务数据",
+            "成长层级",
+            "综合体验星级"
+          ],
+          [
+            "服务数据",
+            "商品领航员",
+            "售后数据"
+          ]
+        ],
+        "landmarks": [
+          "服务数据",
+          "成长层级",
+          "综合体验星级",
+          "商品领航员",
+          "售后数据"
+        ],
+        "titleHints": [
+          "服务数据"
+        ],
+        "urlPatterns": [
+          "/sycm/goods_quality/comment"
+        ]
+      },
+      "nodeId": "pdd.analytics.service_data",
+      "risk": "L1",
+      "supportedActions": []
+    },
+    {
+      "businessDomain": "analytics",
+      "displayName": "Pdd Analytics Product data",
+      "fields": [
+        "metric_name",
+        "metric_value",
+        "date_range",
+        "trend"
+      ],
+      "match": {
+        "landmarkGroups": [
+          [
+            "刷新",
+            "实时",
+            "昨日",
+            "7日",
+            "30日"
+          ],
+          [
+            "请输入商品ID查询，多个查询请用空格或逗号隔开",
+            "商品访客数",
+            "商品浏览量",
+            "成交金额",
+            "成交转化率"
+          ]
+        ],
+        "landmarks": [
+          "刷新",
+          "实时",
+          "昨日",
+          "7日",
+          "30日",
+          "请输入商品ID查询，多个查询请用空格或逗号隔开",
+          "商品访客数",
+          "商品浏览量",
+          "成交金额",
+          "成交转化率"
+        ],
+        "titleHints": [
+          "商品数据"
+        ],
+        "urlPatterns": [
+          "/sycm/goods_effect"
+        ]
+      },
+      "nodeId": "pdd.analytics.product_data",
+      "risk": "L1",
+      "supportedActions": []
+    },
+    {
+      "businessDomain": "after_sale",
+      "displayName": "Pdd After sale Workbench",
+      "fields": [
+        "case_id",
+        "case_status_raw",
+        "case_status_family",
+        "order_id"
+      ],
+      "match": {
+        "landmarkGroups": [
+          [
+            "请输入订单编号/物流单号/商品ID/售后编号",
+            "批量查询请用逗号隔开每个物流单号",
+            "极速退款",
+            "纠纷退款",
+            "查询",
+            "批量导出",
+            "查看已生成报表"
+          ],
+          [
+            "请选择",
+            "请选择\" value=\"2026-03-18 00:00:00 ~ 2026-06-18 23:59:59",
+            "请选择\" value=\"最近申请排序"
+          ],
+          [
+            "售后工作台",
+            "后台首页"
+          ],
+          [
+            "官方商机助手插件一键识别商品，快速发布同款查看安装教程"
+          ],
+          [
+            "客户端手机App随时随地经营，生意一手掌握",
+            "Windows客户端高效客服工具，多店同时经营"
+          ]
+        ],
+        "landmarks": [
+          "请输入订单编号/物流单号/商品ID/售后编号",
+          "批量查询请用逗号隔开每个物流单号",
+          "极速退款",
+          "纠纷退款",
+          "查询",
+          "批量导出",
+          "查看已生成报表",
+          "请选择",
+          "请选择\" value=\"2026-03-18 00:00:00 ~ 2026-06-18 23:59:59",
+          "请选择\" value=\"最近申请排序",
+          "售后工作台",
+          "后台首页",
+          "官方商机助手插件一键识别商品，快速发布同款查看安装教程",
+          "客户端手机App随时随地经营，生意一手掌握",
+          "Windows客户端高效客服工具，多店同时经营"
+        ],
+        "titleHints": [
+          "售后工作台"
+        ],
+        "urlPatterns": [
+          "/aftersales/aftersale_list",
+          "/aftersales/aftersale_auto/home"
+        ]
+      },
+      "nodeId": "pdd.after_sale.workbench",
+      "risk": "L1",
+      "supportedActions": [
+        "open_after_sale_settings",
+        "open_logistics_manage"
+      ]
+    },
+    {
+      "businessDomain": "after_sale",
+      "displayName": "Pdd After sale Setup",
+      "fields": [
+        "case_id",
+        "case_status_raw",
+        "case_status_family",
+        "order_id"
+      ],
+      "match": {
+        "landmarkGroups": [
+          [
+            "新增退货地址",
+            "设置商品退货地址",
+            "本店铺暂未添加退货地址"
+          ]
+        ],
+        "landmarks": [
+          "新增退货地址",
+          "设置商品退货地址",
+          "本店铺暂未添加退货地址"
+        ],
+        "titleHints": [
+          "售后工作台"
+        ],
+        "urlPatterns": [
+          "/aftersales/setup"
+        ]
+      },
+      "nodeId": "pdd.after_sale.setup",
+      "risk": "L1",
+      "supportedActions": [
+        "open_after_sale_assistant_page"
+      ]
+    },
+    {
+      "businessDomain": "after_sale",
+      "displayName": "Pdd After sale Speed refund",
+      "fields": [
+        "case_id",
+        "case_status_raw",
+        "case_status_family",
+        "order_id"
+      ],
+      "match": {
+        "landmarkGroups": [
+          [
+            "请输入订单编号",
+            "请输入售后类型",
+            "请输入服务来源",
+            "开始时间 ~ 结束时间",
+            "查询",
+            "退款时间",
+            "订单编号",
+            "售后状态",
+            "交易金额",
+            "退款金额",
+            "申诉状态",
+            "退运单号",
+            "操作"
+          ],
+          [
+            "共查询到0条数据",
+            "售后类型",
+            "服务来源",
+            "退款时间",
+            "申请时间"
+          ]
+        ],
+        "landmarks": [
+          "请输入订单编号",
+          "请输入售后类型",
+          "请输入服务来源",
+          "开始时间 ~ 结束时间",
+          "查询",
+          "退款时间",
+          "订单编号",
+          "售后状态",
+          "交易金额",
+          "退款金额",
+          "申诉状态",
+          "退运单号",
+          "操作",
+          "共查询到0条数据",
+          "售后类型",
+          "服务来源",
+          "申请时间"
+        ],
+        "titleHints": [
+          "极速退款"
+        ],
+        "urlPatterns": [
+          "/aftersales/speed_refund"
+        ]
+      },
+      "nodeId": "pdd.after_sale.speed_refund",
+      "risk": "L1",
+      "supportedActions": []
+    },
+    {
+      "businessDomain": "promotion",
+      "displayName": "Pdd Promotion Promotion overview",
+      "fields": [
+        "campaign_id",
+        "campaign_name",
+        "status",
+        "budget"
+      ],
+      "match": {
+        "landmarkGroups": [
+          [
+            "拼多多推广平台 - 助力生意增长",
+            "活动说明",
+            "推广平台三大优势",
+            "有效提升店铺交易额",
+            "享平台专属功能",
+            "新手商家轻松推广",
+            "开启商品推广，撬动搜索 + 场景"
+          ]
+        ],
+        "landmarks": [
+          "拼多多推广平台 - 助力生意增长",
+          "活动说明",
+          "推广平台三大优势",
+          "有效提升店铺交易额",
+          "享平台专属功能",
+          "新手商家轻松推广",
+          "开启商品推广，撬动搜索 + 场景"
+        ],
+        "titleHints": [
+          "拼多多推广平台 - 助力生意增长"
+        ],
+        "urlPatterns": [
+          "/mains/promotionOverview"
+        ]
+      },
+      "nodeId": "pdd.promotion.promotion_overview",
+      "risk": "L1",
+      "supportedActions": []
+    }
+  ],
+  "edges": [
+    {
+      "edgeId": "pdd.home.dashboard.open-product-manage",
+      "from": "pdd.home.dashboard",
+      "action": "open_product_manage",
+      "nativeTool": "click",
+      "targetHint": "商品列表 / 进入商品管理",
+      "to": "pdd.product.manage",
+      "risk": "L1",
+      "waitFor": {
+        "landmarks": [
+          "商品列表",
+          "商品信息",
+          "价格(元)",
+          "总库存"
+        ],
+        "urlPattern": "/goods/goods_list",
+        "timeoutMs": 10000
+      },
+      "recovery": [
+        "take_snapshot",
+        "search_dom",
+        "go_back",
+        "stop"
+      ]
+    },
+    {
+      "edgeId": "pdd.home.dashboard.open-product-publish-entry",
+      "from": "pdd.home.dashboard",
+      "action": "open_product_publish_entry",
+      "nativeTool": "click",
+      "targetHint": "发布新商品",
+      "to": "pdd.product.category_select",
+      "risk": "L1",
+      "waitFor": {
+        "landmarks": [
+          "请输入关键词搜索分类",
+          "确认发布该类商品"
+        ],
+        "urlPattern": "/goods/category",
+        "timeoutMs": 10000
+      },
+      "recovery": [
+        "take_snapshot",
+        "search_dom",
+        "go_back",
+        "stop"
+      ]
+    },
+    {
+      "edgeId": "pdd.home.dashboard.open-product-opportunity",
+      "from": "pdd.home.dashboard",
+      "action": "open_product_opportunity",
+      "nativeTool": "click",
+      "targetHint": "机会商品",
+      "to": "pdd.product.opportunity",
+      "risk": "L1",
+      "waitFor": {
+        "landmarks": [
+          "机会商品",
+          "全部商品分类",
+          "热度"
+        ],
+        "urlPattern": "/goods/goods_list/chance",
+        "timeoutMs": 10000
+      },
+      "recovery": [
+        "take_snapshot",
+        "search_dom",
+        "go_back",
+        "stop"
+      ]
+    },
+    {
+      "edgeId": "pdd.product.manage.open-edit",
+      "from": "pdd.product.manage",
+      "action": "open_product_edit",
+      "nativeTool": "click",
+      "targetHint": "编辑",
+      "to": "pdd.product.edit",
+      "risk": "L1",
+      "waitFor": {
+        "landmarks": [
+          "商品标题",
+          "价格",
+          "库存",
+          "保存草稿"
+        ],
+        "urlPattern": "/goods/edit",
+        "timeoutMs": 10000
+      },
+      "recovery": [
+        "take_snapshot",
+        "search_dom",
+        "go_back",
+        "stop"
+      ]
+    },
+    {
+      "edgeId": "pdd.product.category-select.confirm-category",
+      "from": "pdd.product.category_select",
+      "action": "confirm_product_category",
+      "nativeTool": "click",
+      "targetHint": "确认发布该类商品",
+      "to": "pdd.product.edit",
+      "risk": "L2",
+      "waitFor": {
+        "landmarks": [
+          "商品标题",
+          "定价",
+          "保存草稿"
+        ],
+        "urlPattern": "/goods/goods_add",
+        "timeoutMs": 10000
+      },
+      "recovery": [
+        "take_snapshot",
+        "stop"
+      ]
+    },
+    {
+      "edgeId": "pdd.home.dashboard.open_order_manage.pdd.order.manage",
+      "from": "pdd.home.dashboard",
+      "action": "open_order_manage",
+      "nativeTool": "click",
+      "targetHint": "订单查询",
+      "to": "pdd.order.manage",
+      "risk": "L1",
+      "waitFor": {
+        "landmarks": [
+          "订单管理",
+          "全部 26",
+          "订单编号"
+        ],
+        "urlPattern": "/order/list",
+        "timeoutMs": 10000
+      },
+      "recovery": [
+        "take_snapshot",
+        "search_dom",
+        "go_back",
+        "stop"
+      ]
+    },
+    {
+      "edgeId": "pdd.order.manage.open_after_sale_manage.pdd.after_sale.workbench",
+      "from": "pdd.order.manage",
+      "action": "open_after_sale_manage",
+      "nativeTool": "click",
+      "targetHint": "售后工作台",
+      "to": "pdd.after_sale.workbench",
+      "risk": "L1",
+      "waitFor": {
+        "landmarks": [],
+        "timeoutMs": 10000
+      },
+      "recovery": [
+        "take_snapshot",
+        "search_dom",
+        "go_back",
+        "stop"
+      ]
+    },
+    {
+      "edgeId": "pdd.after_sale.workbench.open_after_sale_settings.pdd.after_sale.setup",
+      "from": "pdd.after_sale.workbench",
+      "action": "open_after_sale_settings",
+      "nativeTool": "click",
+      "targetHint": "售后设置",
+      "to": "pdd.after_sale.setup",
+      "risk": "L1",
+      "waitFor": {
+        "landmarks": [],
+        "timeoutMs": 10000
+      },
+      "recovery": [
+        "take_snapshot",
+        "search_dom",
+        "go_back",
+        "stop"
+      ]
+    },
+    {
+      "edgeId": "pdd.after_sale.setup.open_after_sale_assistant_page.pdd.after_sale.workbench",
+      "from": "pdd.after_sale.setup",
+      "action": "open_after_sale_assistant_page",
+      "nativeTool": "click",
+      "targetHint": "售后小助手",
+      "to": "pdd.after_sale.workbench",
+      "risk": "L1",
+      "waitFor": {
+        "landmarks": [],
+        "timeoutMs": 10000
+      },
+      "recovery": [
+        "take_snapshot",
+        "search_dom",
+        "go_back",
+        "stop"
+      ]
+    },
+    {
+      "edgeId": "pdd.after_sale.workbench.open_logistics_manage.pdd.logistics.manage",
+      "from": "pdd.after_sale.workbench",
+      "action": "open_logistics_manage",
+      "nativeTool": "click",
+      "targetHint": "包裹中心",
+      "to": "pdd.logistics.manage",
+      "risk": "L1",
+      "waitFor": {
+        "landmarks": [
+          "物流管理",
+          "全部包裹 9",
+          "包裹编号"
+        ],
+        "urlPattern": "/shipping/list",
+        "timeoutMs": 10000
+      },
+      "recovery": [
+        "take_snapshot",
+        "search_dom",
+        "go_back",
+        "stop"
+      ]
+    },
+    {
+      "edgeId": "pdd.logistics.manage.open_after_sale_manage.pdd.after_sale.speed_refund",
+      "from": "pdd.logistics.manage",
+      "action": "open_after_sale_manage",
+      "nativeTool": "click",
+      "targetHint": "极速退款",
+      "to": "pdd.after_sale.speed_refund",
+      "risk": "L1",
+      "waitFor": {
+        "landmarks": [],
+        "timeoutMs": 10000
+      },
+      "recovery": [
+        "take_snapshot",
+        "search_dom",
+        "go_back",
+        "stop"
+      ]
+    },
+    {
+      "edgeId": "pdd.home.dashboard.open_after_sale_manage.pdd.after_sale.workbench",
+      "from": "pdd.home.dashboard",
+      "action": "open_after_sale_manage",
+      "nativeTool": "click",
+      "targetHint": "退款/售后0",
+      "to": "pdd.after_sale.workbench",
+      "risk": "L1",
+      "waitFor": {
+        "landmarks": [],
+        "timeoutMs": 10000
+      },
+      "recovery": [
+        "take_snapshot",
+        "search_dom",
+        "go_back",
+        "stop"
+      ]
+    },
+    {
+      "edgeId": "pdd.home.dashboard.open_review_manage.pdd.review.manage",
+      "from": "pdd.home.dashboard",
+      "action": "open_review_manage",
+      "nativeTool": "click",
+      "targetHint": "商品评价数0昨日 --",
+      "to": "pdd.review.manage",
+      "risk": "L1",
+      "waitFor": {
+        "landmarks": [
+          "评价管理",
+          "评价列表",
+          "店铺评价分排名"
+        ],
+        "urlPattern": "/goods/evaluation/index",
+        "timeoutMs": 10000
+      },
+      "recovery": [
+        "take_snapshot",
+        "search_dom",
+        "go_back",
+        "stop"
+      ]
+    }
+  ],
+  "stateTransitions": [
+    {
+      "transitionId": "pdd.product.category_select.expand-visible-category",
+      "nodeId": "pdd.product.category_select",
+      "trigger": "visible category or subcategory option",
+      "type": "in_page_state_change",
+      "targetState": "subcategory options or selected category path updates without URL navigation",
+      "modelRole": "Use this edge as generic category-picker state guidance; choose the actual category from the live snapshot and task.",
+      "locatorHints": [
+        {
+          "kind": "text",
+          "description": "visible category or subcategory option"
+        }
+      ],
+      "progressEvidence": [
+        "new subcategory options appear",
+        "selected category path or breadcrumb changes"
+      ],
+      "targetStateEvidence": [
+        "selected category path is visible",
+        "confirm button remains the publish boundary"
+      ],
+      "risk": "L1",
+      "waitFor": {
+        "landmarks": [
+          "选择分类",
+          "确认发布该类商品"
+        ],
+        "timeoutMs": 5000
+      }
+    },
+    {
+      "transitionId": "pdd.product.opportunity.open-consumer-search-tab",
+      "nodeId": "pdd.product.opportunity",
+      "trigger": "消费者正在搜",
+      "type": "in_page_state_change",
+      "targetState": "consumer-search opportunity tab is active and product card schema remains visible",
+      "modelRole": "Use this edge only to locate the tab state; extract current card values from the live snapshot, not from the graph.",
+      "locatorHints": [
+        {
+          "kind": "tab",
+          "text": "消费者正在搜"
+        }
+      ],
+      "progressEvidence": [
+        "active tab changes within the opportunity products page"
+      ],
+      "targetStateEvidence": [
+        "product cards expose name, price, heat, and tag fields"
+      ],
+      "risk": "L1",
+      "waitFor": {
+        "landmarks": [
+          "机会商品",
+          "热度"
+        ],
+        "timeoutMs": 5000
+      }
+    },
+    {
+      "transitionId": "observed-transition-002.compiled",
+      "nodeId": "pdd.product.category_select",
+      "trigger": "书籍/杂志/报纸 > 儿童读物/童书 > 儿童文学",
+      "type": "in_page_state_change",
+      "targetState": "new visible landmarks: b 保健/心理类书籍, 报刊订阅",
+      "modelRole": "Use this as assistive same-page state guidance; live BrowserOS snapshot remains authoritative.",
+      "locatorHints": [
+        {
+          "kind": "visible_text",
+          "text": "书籍/杂志/报纸 > 儿童读物/童书 > 儿童文学"
+        }
+      ],
+      "progressEvidence": [
+        "new visible landmarks: b 保健/心理类书籍, 报刊订阅"
+      ],
+      "targetStateEvidence": [
+        "new visible landmarks: b 保健/心理类书籍, 报刊订阅"
+      ],
+      "risk": "L1",
+      "waitFor": {
+        "landmarks": [
+          "new visible landmarks: b 保健/心理类书籍, 报刊订阅"
+        ],
+        "timeoutMs": 5000
+      }
+    },
+    {
+      "transitionId": "pdd.product.category_select.category-path.personal-cleaning.cotton-swabs",
+      "nodeId": "pdd.product.category_select",
+      "trigger": "家庭/个人清洁工具 > 个人洗护清洁用具 > 棉签/棉棒/棉片",
+      "type": "in_page_state_change",
+      "targetState": "selected category path reaches 棉签/棉棒/棉片 under 个人洗护清洁用具 without URL navigation",
+      "modelRole": "Use this as a concrete observed category-path hint for product publishing tasks that mention cotton swabs, cotton sticks, or cotton pads; live BrowserOS snapshot remains authoritative and the generic category picker pattern still applies.",
+      "locatorHints": [
+        {
+          "kind": "textbox",
+          "text": "请输入关键词搜索分类",
+          "description": "category search input can search this path"
+        },
+        {
+          "kind": "visible_text",
+          "text": "家庭/个人清洁工具"
+        },
+        {
+          "kind": "visible_text",
+          "text": "个人洗护清洁用具"
+        },
+        {
+          "kind": "visible_text",
+          "text": "棉签/棉棒/棉片"
+        }
+      ],
+      "progressEvidence": [
+        "家庭/个人清洁工具 is visible or selected as the first-level category",
+        "个人洗护清洁用具 appears as the next-level category",
+        "棉签/棉棒/棉片 appears as the target leaf category"
+      ],
+      "targetStateEvidence": [
+        "selected category path is 家庭/个人清洁工具 > 个人洗护清洁用具 > 棉签/棉棒/棉片",
+        "确认发布该类商品 remains the boundary before entering the product edit page"
+      ],
+      "risk": "L1",
+      "waitFor": {
+        "landmarks": [
+          "棉签/棉棒/棉片",
+          "确认发布该类商品"
+        ],
+        "timeoutMs": 5000
+      }
+    }
+  ],
+  "informationSources": [
+    {
+      "sourceId": "pdd.home.dashboard.navigation-summary",
+      "object": "shop_overview",
+      "pageNode": "pdd.home.dashboard",
+      "provides": [
+        "visible_navigation_entries",
+        "product_count",
+        "order_count",
+        "package_count"
+      ],
+      "access": [
+        "page_read"
+      ],
+      "freshness": "current_page"
+    },
+    {
+      "sourceId": "pdd.product.manage.visible-summary",
+      "object": "product",
+      "pageNode": "pdd.product.manage",
+      "provides": [
+        "product_count",
+        "visible_row_count",
+        "tab_counts"
+      ],
+      "access": [
+        "page_read",
+        "cache"
+      ],
+      "freshness": "near_realtime"
+    },
+    {
+      "sourceId": "pdd.product.edit.form",
+      "object": "product",
+      "pageNode": "pdd.product.edit",
+      "provides": [
+        "sku",
+        "title",
+        "stock",
+        "price"
+      ],
+      "access": [
+        "page_read"
+      ],
+      "freshness": "current_page"
+    },
+    {
+      "sourceId": "pdd.product.category_select.visible-summary",
+      "object": "product",
+      "pageNode": "pdd.product.category_select",
+      "provides": [
+        "category_search",
+        "visible_category_options",
+        "publish_confirmation_boundary"
+      ],
+      "access": [
+        "page_read"
+      ],
+      "freshness": "current_page"
+    },
+    {
+      "sourceId": "pdd.product.opportunity.visible-cards",
+      "object": "product",
+      "pageNode": "pdd.product.opportunity",
+      "provides": [
+        "visible_product_name",
+        "visible_price",
+        "visible_heat",
+        "visible_tag"
+      ],
+      "access": [
+        "page_read"
+      ],
+      "freshness": "current_page"
+    },
+    {
+      "sourceId": "pdd.order.manage.visible-summary",
+      "object": "order",
+      "pageNode": "pdd.order.manage",
+      "provides": [
+        "order_count",
+        "status_counts",
+        "visible_unclassified"
+      ],
+      "access": [
+        "page_read",
+        "cache"
+      ],
+      "freshness": "near_realtime"
+    },
+    {
+      "sourceId": "pdd.logistics.manage.visible-summary",
+      "object": "logistics_package",
+      "pageNode": "pdd.logistics.manage",
+      "provides": [
+        "package_count",
+        "status_counts",
+        "visible_unclassified"
+      ],
+      "access": [
+        "page_read",
+        "cache"
+      ],
+      "freshness": "near_realtime"
+    },
+    {
+      "sourceId": "pdd.shop.overview.derived-summary",
+      "object": "shop_overview",
+      "provides": [
+        "product_count",
+        "order_count",
+        "package_count",
+        "delivery_failed_count"
+      ],
+      "access": [
+        "cache"
+      ],
+      "freshness": "near_realtime"
+    },
+    {
+      "sourceId": "pdd.review.manage.visible-summary",
+      "object": "review",
+      "pageNode": "pdd.review.manage",
+      "provides": [
+        "review_id",
+        "rating",
+        "review_status_raw",
+        "service_name",
+        "order_id"
+      ],
+      "access": [
+        "page_read"
+      ],
+      "freshness": "current_page"
+    },
+    {
+      "sourceId": "pdd.promotion.full_site_marketing.visible-summary",
+      "object": "promotion",
+      "pageNode": "pdd.promotion.full_site_marketing",
+      "provides": [
+        "visible_summary"
+      ],
+      "access": [
+        "page_read"
+      ],
+      "freshness": "current_page"
+    },
+    {
+      "sourceId": "pdd.analytics.service_data.visible-summary",
+      "object": "analytics",
+      "pageNode": "pdd.analytics.service_data",
+      "provides": [
+        "visible_summary"
+      ],
+      "access": [
+        "page_read"
+      ],
+      "freshness": "current_page"
+    },
+    {
+      "sourceId": "pdd.analytics.product_data.visible-summary",
+      "object": "analytics",
+      "pageNode": "pdd.analytics.product_data",
+      "provides": [
+        "metric_name",
+        "metric_value",
+        "date_range",
+        "trend"
+      ],
+      "access": [
+        "page_read"
+      ],
+      "freshness": "current_page"
+    },
+    {
+      "sourceId": "pdd.after_sale.workbench.visible-summary",
+      "object": "after_sale",
+      "pageNode": "pdd.after_sale.workbench",
+      "provides": [
+        "case_id",
+        "case_status_raw",
+        "case_status_family",
+        "order_id"
+      ],
+      "access": [
+        "page_read"
+      ],
+      "freshness": "current_page"
+    },
+    {
+      "sourceId": "pdd.after_sale.setup.visible-summary",
+      "object": "after_sale",
+      "pageNode": "pdd.after_sale.setup",
+      "provides": [
+        "case_id",
+        "case_status_raw",
+        "case_status_family",
+        "order_id"
+      ],
+      "access": [
+        "page_read"
+      ],
+      "freshness": "current_page"
+    },
+    {
+      "sourceId": "pdd.after_sale.speed_refund.visible-summary",
+      "object": "after_sale",
+      "pageNode": "pdd.after_sale.speed_refund",
+      "provides": [
+        "case_id",
+        "case_status_raw",
+        "case_status_family",
+        "order_id"
+      ],
+      "access": [
+        "page_read"
+      ],
+      "freshness": "current_page"
+    },
+    {
+      "sourceId": "pdd.promotion.promotion_overview.visible-summary",
+      "object": "promotion",
+      "pageNode": "pdd.promotion.promotion_overview",
+      "provides": [
+        "campaign_id",
+        "campaign_name",
+        "status",
+        "budget"
+      ],
+      "access": [
+        "page_read"
+      ],
+      "freshness": "current_page"
+    }
+  ],
+  "actions": [
+    {
+      "actionId": "read_home_dashboard_summary",
+      "type": "info",
+      "risk": "L1",
+      "nativeTool": "take_snapshot",
+      "verify": "observation_matches_pdd_home_dashboard",
+      "requiresConfirmation": false
+    },
+    {
+      "actionId": "open_product_manage",
+      "type": "navigation",
+      "risk": "L1",
+      "nativeTool": "click",
+      "verify": "expected_page_graph_edge_reached",
+      "requiresConfirmation": false
+    },
+    {
+      "actionId": "open_product_publish_entry",
+      "type": "navigation",
+      "risk": "L1",
+      "nativeTool": "click",
+      "verify": "expected_page_graph_edge_reached",
+      "requiresConfirmation": false
+    },
+    {
+      "actionId": "open_product_opportunity",
+      "type": "navigation",
+      "risk": "L1",
+      "nativeTool": "click",
+      "verify": "expected_page_graph_edge_reached",
+      "requiresConfirmation": false
+    },
+    {
+      "actionId": "read_opportunity_goods_cards",
+      "type": "info",
+      "risk": "L1",
+      "nativeTool": "take_snapshot",
+      "verify": "observation_matches_pdd_product_opportunity",
+      "requiresConfirmation": false
+    },
+    {
+      "actionId": "read_product_publish_category",
+      "type": "info",
+      "risk": "L1",
+      "nativeTool": "take_snapshot",
+      "verify": "observation_matches_pdd_product_category_select",
+      "requiresConfirmation": false
+    },
+    {
+      "actionId": "confirm_product_category",
+      "type": "control",
+      "risk": "L2",
+      "nativeTool": "click",
+      "verify": "product_edit_page_observed",
+      "requiresConfirmation": true
+    },
+    {
+      "actionId": "read_product_manage_summary",
+      "type": "info",
+      "risk": "L1",
+      "nativeTool": "take_snapshot",
+      "verify": "observation_matches_pdd_product_manage",
+      "requiresConfirmation": false
+    },
+    {
+      "actionId": "search_products",
+      "type": "info",
+      "risk": "L1",
+      "nativeTool": "fill",
+      "verify": "search_results_observed",
+      "requiresConfirmation": false
+    },
+    {
+      "actionId": "open_product_edit",
+      "type": "navigation",
+      "risk": "L1",
+      "nativeTool": "click",
+      "verify": "expected_page_graph_edge_reached",
+      "requiresConfirmation": true
+    },
+    {
+      "actionId": "read_product_edit_form",
+      "type": "info",
+      "risk": "L1",
+      "nativeTool": "take_snapshot",
+      "verify": "observation_matches_pdd_product_edit",
+      "requiresConfirmation": false
+    },
+    {
+      "actionId": "save_product_draft",
+      "type": "control",
+      "risk": "L2",
+      "nativeTool": "click",
+      "verify": "draft_save_toast_or_state_observed",
+      "requiresConfirmation": true
+    },
+    {
+      "actionId": "read_order_manage_summary",
+      "type": "info",
+      "risk": "L1",
+      "nativeTool": "take_snapshot",
+      "verify": "observation_matches_pdd_order_manage",
+      "requiresConfirmation": false
+    },
+    {
+      "actionId": "read_logistics_manage_summary",
+      "type": "info",
+      "risk": "L1",
+      "nativeTool": "take_snapshot",
+      "verify": "observation_matches_pdd_logistics_manage",
+      "requiresConfirmation": false
+    },
+    {
+      "actionId": "read_shop_overview_summary",
+      "type": "info",
+      "risk": "L1",
+      "verify": "product_order_logistics_caches_are_fresh",
+      "requiresConfirmation": false
+    },
+    {
+      "actionId": "open_order_manage",
+      "type": "navigation",
+      "risk": "L1",
+      "nativeTool": "click",
+      "verify": "expected_page_graph_edge_reached",
+      "requiresConfirmation": false
+    },
+    {
+      "actionId": "open_after_sale_manage",
+      "type": "navigation",
+      "risk": "L1",
+      "nativeTool": "click",
+      "verify": "expected_page_graph_edge_reached",
+      "requiresConfirmation": false
+    },
+    {
+      "actionId": "open_after_sale_settings",
+      "type": "navigation",
+      "risk": "L1",
+      "nativeTool": "click",
+      "verify": "expected_page_graph_edge_reached",
+      "requiresConfirmation": false
+    },
+    {
+      "actionId": "open_after_sale_assistant_page",
+      "type": "navigation",
+      "risk": "L1",
+      "nativeTool": "click",
+      "verify": "expected_page_graph_edge_reached",
+      "requiresConfirmation": false
+    },
+    {
+      "actionId": "open_logistics_manage",
+      "type": "navigation",
+      "risk": "L1",
+      "nativeTool": "click",
+      "verify": "expected_page_graph_edge_reached",
+      "requiresConfirmation": false
+    },
+    {
+      "actionId": "open_review_manage",
+      "type": "navigation",
+      "risk": "L1",
+      "nativeTool": "click",
+      "verify": "expected_page_graph_edge_reached",
+      "requiresConfirmation": false
+    }
+  ],
+  "learnedSources": [
+    "skills/pdd-shop/learned.jsonl"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "cacheKey": "pdd:pdd-shop-fixture-a:order_manage:summary",
+  "cacheType": "summary",
+  "platform": "pdd",
+  "envId": "env-fixture-pdd-shop-a",
+  "logicalContextId": "pdd:pdd-shop-fixture-a",
+  "sessionContextId": "session-fixture-001",
+  "pageKey": "order_manage",
+  "sourceObservationId": "obs-pdd-order-manage-001",
+  "capturedAt": "2026-06-09T02:05:00.000Z",
+  "expiresAt": "2026-06-09T02:15:00.000Z",
+  "status": "fresh",
+  "source": {
+    "kind": "live_refresh",
+    "toolCallIds": ["tool-call-pdd-order-active-page-001", "tool-call-pdd-order-snapshot-001"],
+    "nativeTools": ["get_active_page", "take_enhanced_snapshot"]
+  },
+  "redaction": {
+    "status": "applied",
+    "policyId": "fixture-edge-redaction-v1"
+  },
+  "payload": {
+    "matchedNodeId": "pdd.order.manage",
+    "sourceId": "pdd.order.manage.visible-summary",
+    "activeTab": "all",
+    "tabCounts": {
+      "全部": 26,
+      "待发货": 7,
+      "已完成": 14
+    },
+    "visibleRowCount": 3,
+    "statusCounts": {
+      "pending_shipment": 1,
+      "completed": 1,
+      "visible_unclassified": 1
+    },
+    "visibleUnclassified": ["平台审核中"],
+    "questionReadyMetrics": {
+      "orderCount": 26,
+      "visibleClassifiedOrderRows": 2,
+      "visibleUnclassifiedOrderRows": 1
+    },
+    "extractionNotes": ["unknown statuses are retained in visibleUnclassified instead of guessed"]
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "observationId": "obs-pdd-product-manage-001",
+  "capturedAt": "2026-06-09T02:00:00.000Z",
+  "platform": "pdd",
+  "envId": "env-fixture-pdd-shop-a",
+  "shop": {
+    "displayName": "PDD Fixture Shop A",
+    "shopId": "pdd-shop-fixture-a",
+    "accountId": "pdd-acct-fixture-a",
+    "region": "CN"
+  },
+  "page": {
+    "pageId": 8,
+    "url": "https://mms.pinduoduo.com/pdd/goods/list",
+    "title": "商品管理 - 拼多多商家后台",
+    "pageKey": "product_manage",
+    "readyState": "complete"
+  },
+  "snapshot": {
+    "sourceTool": "take_snapshot",
+    "text": "商品管理 在售 18 待审核 1 草稿 3 商品名称或ID 分类 筛选 排序 商品 状态 库存 价格 操作 PDD-SKU-TEA-001 茉莉花茶 在售 库存 20 price PRICE_MASKED PDD-SKU-CUP-002 保温杯 在售 库存 12 price PRICE_MASKED",
+    "lines": [
+      "[8001] heading \"商品管理\"",
+      "[8002] tab \"在售 18\"",
+      "[8003] tab \"待审核 1\"",
+      "[8004] tab \"草稿 3\"",
+      "[8005] textbox \"商品名称或ID\"",
+      "[8006] textbox \"分类\"",
+      "[8007] button \"筛选\"",
+      "[8008] button \"排序\"",
+      "[8009] columnheader \"商品\"",
+      "[8010] columnheader \"状态\"",
+      "[8011] columnheader \"库存\"",
+      "[8012] columnheader \"价格\"",
+      "[8013] columnheader \"操作\"",
+      "[8014] row \"PDD-SKU-TEA-001 茉莉花茶 status 在售 stock 20 price PRICE_MASKED\"",
+      "[8015] row \"PDD-SKU-CUP-002 保温杯 status 在售 stock 12 price PRICE_MASKED\""
+    ],
+    "truncated": false,
+    "tokenEstimate": 90
+  },
+  "landmarks": [
+    {
+      "kind": "heading",
+      "text": "商品管理",
+      "confidence": 1
+    },
+    {
+      "kind": "tab",
+      "text": "在售 18",
+      "confidence": 1
+    },
+    {
+      "kind": "tab",
+      "text": "待审核 1",
+      "confidence": 1
+    },
+    {
+      "kind": "tab",
+      "text": "草稿 3",
+      "confidence": 1
+    },
+    {
+      "kind": "textbox",
+      "text": "商品名称或ID",
+      "confidence": 1
+    },
+    {
+      "kind": "textbox",
+      "text": "分类",
+      "confidence": 1
+    },
+    {
+      "kind": "button",
+      "text": "筛选",
+      "confidence": 1
+    },
+    {
+      "kind": "button",
+      "text": "排序",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "商品",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "状态",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "库存",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "价格",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "操作",
+      "confidence": 1
+    }
+  ],
+  "tables": [
+    {
+      "tableId": "product_manage_visible_rows",
+      "columns": ["商品", "状态", "库存", "价格", "操作"],
+      "rows": [
+        {
+          "rawText": "PDD-SKU-TEA-001 茉莉花茶 status 在售 stock 20"
+        },
+        {
+          "rawText": "PDD-SKU-CUP-002 保温杯 status 在售 stock 12"
+        }
+      ],
+      "rowCount": 2,
+      "extractionMethod": "snapshot"
+    }
+  ],
+  "redaction": {
+    "status": "applied",
+    "policyId": "fixture-edge-redaction-v1",
+    "maskedKinds": ["price"]
+  },
+  "source": {
+    "toolCallIds": ["tool-call-pdd-active-page-001", "tool-call-pdd-snapshot-001"],
+    "nativeTools": ["get_active_page", "take_enhanced_snapshot"]
+  }
+}

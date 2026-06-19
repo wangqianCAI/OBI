@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "observationId": "obs-pdd-logistics-manage-empty-001",
+  "capturedAt": "2026-06-09T03:10:00.000Z",
+  "platform": "pdd",
+  "envId": "env-fixture-pdd-shop-a",
+  "shop": {
+    "displayName": "PDD Fixture Shop A",
+    "shopId": "pdd-shop-fixture-a",
+    "accountId": "pdd-acct-fixture-a",
+    "region": "CN"
+  },
+  "page": {
+    "pageId": 20,
+    "url": "https://mms.pinduoduo.com/express/package?msfrom=mms_sidenav",
+    "title": "包裹中心",
+    "pageKey": "logistics_manage",
+    "readyState": "complete"
+  },
+  "snapshot": {
+    "sourceTool": "take_snapshot",
+    "text": "包裹中心 全部包裹(0) 发货包裹 运单编号 包裹状态 物流公司 暂无包裹",
+    "lines": [
+      "[8501] link \"包裹中心\"",
+      "[8502] tab \"全部包裹(0)\"",
+      "[8503] tab \"发货包裹\"",
+      "[8504] columnheader \"运单编号\"",
+      "[8505] columnheader \"包裹状态\"",
+      "[8506] columnheader \"物流公司\"",
+      "- StaticText \"暂无包裹\""
+    ],
+    "truncated": false,
+    "tokenEstimate": 48
+  },
+  "landmarks": [
+    {
+      "kind": "link",
+      "text": "包裹中心",
+      "confidence": 1
+    },
+    {
+      "kind": "tab",
+      "text": "全部包裹(0)",
+      "confidence": 1
+    },
+    {
+      "kind": "tab",
+      "text": "发货包裹",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "运单编号",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "包裹状态",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "物流公司",
+      "confidence": 1
+    },
+    {
+      "kind": "text",
+      "text": "暂无包裹",
+      "confidence": 1
+    }
+  ],
+  "tables": [
+    {
+      "tableId": "logistics_manage_visible_rows",
+      "columns": ["运单编号", "包裹状态", "物流公司"],
+      "rows": [],
+      "rowCount": 0,
+      "extractionMethod": "snapshot"
+    }
+  ],
+  "redaction": {
+    "status": "not_needed",
+    "policyId": "fixture-edge-redaction-v1",
+    "maskedKinds": []
+  },
+  "source": {
+    "toolCallIds": [
+      "tool-call-pdd-logistics-empty-active-page-001",
+      "tool-call-pdd-logistics-empty-snapshot-001"
+    ],
+    "nativeTools": ["get_active_page", "take_enhanced_snapshot"]
+  }
+}

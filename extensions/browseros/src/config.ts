@@ -67,6 +67,7 @@ export type BrowserOSOpenClawLifecycleConfig = {
 export type BrowserOSOpenClawPageGraphEvidenceConfig = {
   enabled?: boolean;
   mode?: 'observe-only';
+  routeMapSelection?: 'deterministic' | 'local' | 'cloud';
   skillId?: string;
   skillDir?: string;
   graphPath?: string;
@@ -375,6 +376,12 @@ const browserOSOpenClawEnvironmentConfigSchemaProperties = {
         enum: ['observe-only'],
         description: 'Only observe-only metadata attachment is supported.',
       },
+      routeMapSelection: {
+        type: 'string',
+        enum: ['deterministic', 'local', 'cloud'],
+        description:
+          'Optional RouteMap path selection mode. deterministic uses code only, local uses Ollama-compatible edge selection, and cloud uses the PageGraph cloud model configuration.',
+      },
       skillId: {
         type: 'string',
         minLength: 1,
@@ -632,9 +639,15 @@ export const browserOSOpenClawGatewayToolParameters = {
     },
     mode: {
       type: 'string',
-      enum: ['list', 'confirm', 'add', 'delete', 'status', 'enable', 'disable', 'build'],
+      enum: ['list', 'confirm', 'add', 'delete', 'status', 'enable', 'disable', 'build', 'plan'],
       description:
-        'Action-specific mode. environment uses list, confirm, add, or delete. routeGraph uses status, enable, disable, or build. Other actions ignore mode unless documented in the returned guidance.',
+        'Action-specific mode. environment uses list, confirm, add, or delete. routeGraph uses status, enable, disable, build, or plan. Other actions ignore mode unless documented in the returned guidance.',
+    },
+    routeMapSelection: {
+      type: 'string',
+      enum: ['deterministic', 'local', 'cloud'],
+      description:
+        'Optional routeGraph enable setting. deterministic uses code-only path selection, local uses Ollama-compatible edge selection, and cloud uses PageGraph cloud model API config.',
     },
     query: {
       type: 'string',
@@ -2174,6 +2187,7 @@ function readStrictPageGraphEvidenceConfig(
 
   const enabled = readStrictBoolean(input.enabled, `${path}.enabled`, issues);
   const mode = input.mode;
+  const routeMapSelection = input.routeMapSelection;
   const skillId = readStrictNonEmptyString(input.skillId, `${path}.skillId`, issues);
   const skillDir = readStrictNonEmptyString(input.skillDir, `${path}.skillDir`, issues);
   const graphPath = readStrictNonEmptyString(input.graphPath, `${path}.graphPath`, issues);
@@ -2189,6 +2203,20 @@ function readStrictPageGraphEvidenceConfig(
       issues.push({
         path: `${path}.mode`,
         message: 'must be observe-only',
+      });
+    }
+  }
+  if (routeMapSelection !== undefined) {
+    if (
+      routeMapSelection === 'deterministic' ||
+      routeMapSelection === 'local' ||
+      routeMapSelection === 'cloud'
+    ) {
+      config.routeMapSelection = routeMapSelection;
+    } else {
+      issues.push({
+        path: `${path}.routeMapSelection`,
+        message: 'must be deterministic, local, or cloud',
       });
     }
   }
@@ -2427,6 +2455,7 @@ function readLenientPageGraphEvidenceConfig(
 
   const config: BrowserOSOpenClawPageGraphEvidenceConfig = {};
   const enabled = readBoolean(input.enabled);
+  const routeMapSelection = readOptionalString(input.routeMapSelection);
   const skillId = readOptionalString(input.skillId);
   const skillDir = readOptionalString(input.skillDir);
   const graphPath = readOptionalString(input.graphPath);
@@ -2436,6 +2465,13 @@ function readLenientPageGraphEvidenceConfig(
   }
   if (input.mode === 'observe-only') {
     config.mode = input.mode;
+  }
+  if (
+    routeMapSelection === 'deterministic' ||
+    routeMapSelection === 'local' ||
+    routeMapSelection === 'cloud'
+  ) {
+    config.routeMapSelection = routeMapSelection;
   }
   if (skillId !== undefined) {
     config.skillId = skillId;
@@ -2731,7 +2767,7 @@ function cloneEnvironmentConfig(
   };
 }
 
-function getRootEnvironmentConfig(
+export function getBrowserOSOpenClawRootEnvironmentConfig(
   config: BrowserOSOpenClawPluginConfig,
 ): BrowserOSOpenClawEnvironmentConfig {
   const { defaultEnvId: _defaultEnvId, environments: _environments, ...environmentConfig } = config;
@@ -2922,7 +2958,7 @@ export function resolveBrowserOSOpenClawEnvironmentConfig(
   requestedEnvId?: string,
   requestedIdentity?: BrowserOSOpenClawEnvironmentIdentity,
 ): BrowserOSOpenClawEnvironmentConfigResolveResult {
-  const rootConfig = getRootEnvironmentConfig(config);
+  const rootConfig = getBrowserOSOpenClawRootEnvironmentConfig(config);
   const environments = config.environments ?? {};
   const availableEnvIds = Object.keys(environments);
   const identitySelector = normalizeIdentitySelector(requestedIdentity);

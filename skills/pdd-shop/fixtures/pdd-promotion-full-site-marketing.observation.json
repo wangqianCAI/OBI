@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "observationId": "obs-pdd-promotion-full-site-marketing-001",
+  "capturedAt": "2026-06-12T00:00:00.000Z",
+  "platform": "pdd",
+  "envId": "env-fixture-pdd-shop-a",
+  "shop": {
+    "displayName": "PDD Fixture Shop A",
+    "shopId": "pdd-shop-fixture-a",
+    "accountId": "pdd-acct-fixture-a",
+    "region": "CN"
+  },
+  "page": {
+    "pageId": 13,
+    "url": "https://mms.pinduoduo.com/kit/full-site-marketing?msfrom=mms_sidenav",
+    "title": "营销工具",
+    "pageKey": "promotion_full_site_marketing",
+    "readyState": "complete"
+  },
+  "snapshot": {
+    "sourceTool": "take_snapshot",
+    "text": "营销工具 添加全站营销商品 商品信息 活动状态 总优惠金额 单件预估实收(元) 已享权益 库存",
+    "lines": [
+      "[9201] heading \"营销工具\"",
+      "[9202] button \"添加全站营销商品\"",
+      "[9203] columnheader \"商品信息\"",
+      "[9204] columnheader \"活动状态\"",
+      "[9205] columnheader \"总优惠金额\"",
+      "[9206] columnheader \"单件预估实收(元)\"",
+      "[9207] columnheader \"已享权益\"",
+      "[9208] columnheader \"库存\""
+    ],
+    "truncated": false,
+    "tokenEstimate": 46
+  },
+  "landmarks": [
+    {
+      "kind": "heading",
+      "text": "营销工具",
+      "confidence": 1
+    },
+    {
+      "kind": "button",
+      "text": "添加全站营销商品",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "商品信息",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "活动状态",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "总优惠金额",
+      "confidence": 1
+    },
+    {
+      "kind": "column",
+      "text": "单件预估实收(元)",
+      "confidence": 1
+    }
+  ],
+  "tables": [],
+  "redaction": {
+    "status": "applied",
+    "policyId": "fixture-edge-redaction-v1",
+    "maskedKinds": ["price"]
+  },
+  "source": {
+    "toolCallIds": [
+      "tool-call-pdd-promotion-active-page-001",
+      "tool-call-pdd-promotion-snapshot-001"
+    ],
+    "nativeTools": ["get_active_page", "take_snapshot"]
+  }
+}
