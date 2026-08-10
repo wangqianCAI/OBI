@@ -642,6 +642,41 @@ test('compact BrowserOS environment action lists and confirms controlled shops',
   expect(confirmPayload.confirmation?.confirmedAt).toBeTruthy();
 });
 
+test('compact BrowserOS empty gateway call reports an explicit empty shop list', async () => {
+  const homeDir = await mkdtemp(path.join(tmpdir(), 'browseros-empty-shop-list-'));
+  const tool = createDefaultBrowserOSOpenClawTools({
+    openClawHomeDir: homeDir,
+    config: {
+      environments: {},
+    },
+  })[0];
+
+  const result = await tool?.execute('environment-list-empty', {});
+  const payload = JSON.parse(getResultText(result) ?? '{}') as {
+    controlledShopCount?: number;
+    hasControlledShops?: boolean;
+    prompt?: string;
+    controlledShops?: unknown[];
+    next?: unknown;
+  };
+
+  expect(getResultStatus(result)).toBe('ok');
+  expect(result?.details).toMatchObject({
+    action: 'environment',
+    mode: 'list',
+    controlledShopCount: 0,
+  });
+  expect(payload).toMatchObject({
+    controlledShopCount: 0,
+    hasControlledShops: false,
+    controlledShops: [],
+  });
+  expect(payload.prompt).toContain('there are no shops');
+  expect(payload.prompt).toContain('environment mode add');
+  expect(payload.prompt).toContain('context.envId');
+  expect(payload.next).toBeUndefined();
+});
+
 test('compact BrowserOS environment action rejects rename because envId is the only name', async () => {
   const tool = createDefaultBrowserOSOpenClawTools({
     config: {
@@ -815,6 +850,36 @@ test('compact BrowserOS environment action adds a local shop with auto ports', a
   expect(afterDeleteListPayload.controlledShops?.some((shop) => shop.envId === 'shop-c')).toBe(
     false,
   );
+});
+
+test('compact BrowserOS environment add accepts displayName as a compatibility envId', async () => {
+  const homeDir = await mkdtemp(path.join(tmpdir(), 'browseros-add-display-name-alias-'));
+  const tool = createDefaultBrowserOSOpenClawTools({
+    openClawHomeDir: homeDir,
+    config: { environments: {} },
+  })[0];
+
+  const result = await tool?.execute('environment-add-display-name-alias', {
+    action: 'environment',
+    mode: 'add',
+    displayName: 'shop-a',
+    homeUrl: 'https://seller.example.test/home',
+  });
+  const payload = JSON.parse(getResultText(result) ?? '{}') as {
+    status?: string;
+    context?: { envId?: string };
+  };
+
+  expect(getResultStatus(result)).toBe('ok');
+  expect(payload).toMatchObject({
+    status: 'added',
+    context: { envId: 'shop-a' },
+  });
+
+  const managerState = JSON.parse(
+    await readFile(path.join(homeDir, 'browseros-shop-manager', 'state.json'), 'utf8'),
+  ) as { shops?: Record<string, unknown> };
+  expect(managerState.shops).toHaveProperty('shop-a');
 });
 
 test('local added BrowserOS environment routes readonly native calls', async () => {

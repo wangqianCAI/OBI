@@ -666,7 +666,8 @@ export const browserOSOpenClawGatewayToolParameters = {
       properties: {
         envId: {
           type: 'string',
-          description: 'Exact BrowserOS environment id selected from environment list.',
+          description:
+            'Exact BrowserOS environment id selected from environment list, or the new unique id required by environment mode add.',
         },
       },
       description:
@@ -675,13 +676,14 @@ export const browserOSOpenClawGatewayToolParameters = {
     args: {
       type: 'object',
       additionalProperties: true,
-      description: 'BrowserOS native MCP arguments or action-specific arguments.',
+      description:
+        'BrowserOS native MCP arguments. Do not put environment add fields here; pass the new id as context.envId and URLs as top-level loginUrl/homeUrl.',
     },
     displayName: {
       type: 'string',
       minLength: 1,
       description:
-        'Deprecated compatibility field. BrowserOS environments are identified by envId only.',
+        'Deprecated environment-add compatibility alias for context.envId. Prefer context.envId; BrowserOS environments have one id and no separate display name.',
     },
     loginUrl: {
       type: 'string',

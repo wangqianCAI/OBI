@@ -23,12 +23,14 @@ describe("BrowserOS Windows bootstrap", () => {
         "--login-url",
         "https://seller.example.test/login",
         "--no-open",
+        "--skip-deepseek-setup",
       ]),
     ).toEqual({
       prepareOnly: true,
       shopId: "shop-a",
       loginUrl: "https://seller.example.test/login",
       noOpen: true,
+      skipDeepSeekSetup: true,
     });
   });
 
@@ -93,6 +95,7 @@ describe("BrowserOS Windows bootstrap", () => {
     const commandEnvs: Array<Record<string, string | undefined> | undefined> = [];
     const events: string[] = [];
     let state = { shops: {} as Record<string, Record<string, unknown>> };
+    let deepSeekConfigured = false;
 
     const runCommand = (
       command: string,
@@ -103,7 +106,21 @@ describe("BrowserOS Windows bootstrap", () => {
       commandEnvs.push(commandOptions.env);
       if (args.includes("onboard")) {
         mkdirSync(path.dirname(configPath), { recursive: true });
-        writeFileSync(configPath, "{ gateway: { mode: 'local' } }\n", "utf8");
+        writeFileSync(
+          configPath,
+          "{ gateway: { mode: 'local' }, agents: { defaults: { model: { primary: 'deepseek/deepseek-v4-flash' } } } }\n",
+          "utf8",
+        );
+        deepSeekConfigured = true;
+      }
+      if (args.includes("auth") && args.includes("list")) {
+        return {
+          status: 0,
+          stdout: JSON.stringify({
+            profiles: deepSeekConfigured ? [{ provider: "deepseek" }] : [],
+          }),
+          stderr: "",
+        };
       }
       return createSuccessfulCommandResult();
     };
@@ -177,9 +194,28 @@ describe("BrowserOS Windows bootstrap", () => {
       const first = await runBrowserOSWindowsBootstrap(baseOptions);
       const second = await runBrowserOSWindowsBootstrap(baseOptions);
 
-      expect(first).toMatchObject({ status: "prepared", onboarded: true, configChanged: true });
-      expect(second).toMatchObject({ status: "prepared", onboarded: false, configChanged: false });
+      expect(first).toMatchObject({
+        status: "prepared",
+        onboarded: true,
+        deepSeekAuthConfigured: false,
+        configChanged: true,
+      });
+      expect(second).toMatchObject({
+        status: "prepared",
+        onboarded: false,
+        deepSeekAuthConfigured: false,
+        configChanged: false,
+      });
       expect(commands.filter((command) => command.includes("openclaw onboard"))).toHaveLength(1);
+      expect(commands.find((command) => command.includes("openclaw onboard"))).toContain(
+        "--auth-choice deepseek-api-key",
+      );
+      expect(
+        commands.filter((command) =>
+          command.includes("openclaw models auth list --provider deepseek --json"),
+        ),
+      ).toHaveLength(2);
+      expect(commands.filter((command) => command.includes("models auth login"))).toHaveLength(0);
       expect(commands[0]).toMatch(/cmd\.exe \/d \/s \/c pnpm --version$/i);
       expect(commandEnvs.every((env) => env?.OPENCLAW_CONFIG_PATH === configPath)).toBe(true);
       expect(events).toEqual(["login:shop-a", "start:shop-a"]);
@@ -187,6 +223,194 @@ describe("BrowserOS Windows bootstrap", () => {
         gateway: { mode: "local" },
         plugins: { entries: { browseros: { enabled: true } } },
       });
+    } finally {
+      rmSync(rootDir, { recursive: true, force: true });
+    }
+  });
+
+  it("prompts securely for DeepSeek V4 when an existing config has no auth profile", async () => {
+    const rootDir = mkdtempSync(path.join(tmpdir(), "browseros-windows-deepseek-"));
+    const configPath = path.join(rootDir, "state", "openclaw.json");
+    const commands: string[] = [];
+    mkdirSync(path.dirname(configPath), { recursive: true });
+    writeFileSync(configPath, "{ gateway: { mode: 'local' } }\n", "utf8");
+
+    const runCommand = (command: string, args: string[]) => {
+      commands.push([command, ...args].join(" "));
+      if (args.includes("auth") && args.includes("list")) {
+        return {
+          status: 0,
+          stdout: '[canvas] build: node scripts/bundle-a2ui.mjs\n{"profiles":[]}',
+          stderr: "",
+        };
+      }
+      return createSuccessfulCommandResult();
+    };
+    const manager = {
+      DEFAULT_STATE_PATH: path.join(rootDir, "manager", "state.json"),
+      doctor() {
+        return { checks: [] };
+      },
+      loadManagerState() {
+        return { shops: { "shop-a": { envId: "shop-a", enabled: true } } };
+      },
+      createBrowserOSPluginConfig() {
+        return {};
+      },
+      createOpenClawConfigPatch(existing: Record<string, unknown>) {
+        return existing;
+      },
+      async startShopEnvironment() {
+        return { envId: "shop-a" };
+      },
+    };
+
+    try {
+      const result = await runBrowserOSWindowsBootstrap({
+        platform: "win32",
+        nodeVersion: "22.16.0",
+        repoRoot: rootDir,
+        configPath,
+        skipDependencyInstall: true,
+        prepareOnly: true,
+        env: {},
+        runCommand,
+        manager,
+        log() {},
+      });
+
+      expect(result).toMatchObject({ onboarded: false, deepSeekAuthConfigured: true });
+      const loginCommand = commands.find((command) => command.includes("models auth login"));
+      expect(loginCommand).toContain("--provider deepseek --method api-key --set-default");
+      expect(loginCommand).not.toContain("DEEPSEEK_API_KEY");
+    } finally {
+      rmSync(rootDir, { recursive: true, force: true });
+    }
+  });
+
+  it("reuses an existing DeepSeek profile and repairs the default model", async () => {
+    const rootDir = mkdtempSync(path.join(tmpdir(), "browseros-windows-deepseek-default-"));
+    const configPath = path.join(rootDir, "state", "openclaw.json");
+    const commands: string[] = [];
+    mkdirSync(path.dirname(configPath), { recursive: true });
+    writeFileSync(
+      configPath,
+      "{ agents: { defaults: { model: { primary: 'openai/gpt-5.5' } } } }\n",
+      "utf8",
+    );
+
+    const runCommand = (command: string, args: string[]) => {
+      commands.push([command, ...args].join(" "));
+      if (args.includes("auth") && args.includes("list")) {
+        return {
+          status: 0,
+          stdout: '{"profiles":[{"provider":"deepseek"}]}',
+          stderr: "",
+        };
+      }
+      if (args.includes("models") && args.includes("set")) {
+        writeFileSync(
+          configPath,
+          "{ agents: { defaults: { model: { primary: 'deepseek/deepseek-v4-flash' } } } }\n",
+          "utf8",
+        );
+      }
+      return createSuccessfulCommandResult();
+    };
+    const manager = {
+      DEFAULT_STATE_PATH: path.join(rootDir, "manager", "state.json"),
+      doctor() {
+        return { checks: [] };
+      },
+      loadManagerState() {
+        return { shops: { "shop-a": { envId: "shop-a", enabled: true } } };
+      },
+      createBrowserOSPluginConfig() {
+        return {};
+      },
+      createOpenClawConfigPatch(existing: Record<string, unknown>) {
+        return existing;
+      },
+      async startShopEnvironment() {
+        return { envId: "shop-a" };
+      },
+    };
+
+    try {
+      const options = {
+        platform: "win32",
+        nodeVersion: "22.16.0",
+        repoRoot: rootDir,
+        configPath,
+        skipDependencyInstall: true,
+        prepareOnly: true,
+        env: {},
+        runCommand,
+        manager,
+        log() {},
+      };
+      const first = await runBrowserOSWindowsBootstrap(options);
+      const second = await runBrowserOSWindowsBootstrap(options);
+
+      expect(first).toMatchObject({ onboarded: false, deepSeekAuthConfigured: false });
+      expect(second).toMatchObject({ onboarded: false, deepSeekAuthConfigured: false });
+      expect(commands.filter((command) => command.includes("models auth login"))).toHaveLength(0);
+      const modelSetCommands = commands.filter((command) =>
+        command.includes("openclaw models set"),
+      );
+      expect(modelSetCommands).toHaveLength(1);
+      expect(modelSetCommands[0]).toContain("deepseek/deepseek-v4-flash");
+    } finally {
+      rmSync(rootDir, { recursive: true, force: true });
+    }
+  });
+
+  it("skips all DeepSeek checks when explicitly requested", async () => {
+    const rootDir = mkdtempSync(path.join(tmpdir(), "browseros-windows-deepseek-skip-"));
+    const configPath = path.join(rootDir, "state", "openclaw.json");
+    const commands: string[] = [];
+    mkdirSync(path.dirname(configPath), { recursive: true });
+    writeFileSync(configPath, "{}\n", "utf8");
+
+    const manager = {
+      DEFAULT_STATE_PATH: path.join(rootDir, "manager", "state.json"),
+      doctor() {
+        return { checks: [] };
+      },
+      loadManagerState() {
+        return { shops: { "shop-a": { envId: "shop-a", enabled: true } } };
+      },
+      createBrowserOSPluginConfig() {
+        return {};
+      },
+      createOpenClawConfigPatch(existing: Record<string, unknown>) {
+        return existing;
+      },
+      async startShopEnvironment() {
+        return { envId: "shop-a" };
+      },
+    };
+
+    try {
+      await runBrowserOSWindowsBootstrap({
+        platform: "win32",
+        nodeVersion: "22.16.0",
+        repoRoot: rootDir,
+        configPath,
+        skipDependencyInstall: true,
+        skipDeepSeekSetup: true,
+        prepareOnly: true,
+        env: {},
+        runCommand(command: string, args: string[]) {
+          commands.push([command, ...args].join(" "));
+          return createSuccessfulCommandResult();
+        },
+        manager,
+        log() {},
+      });
+
+      expect(commands.some((command) => command.includes("models auth"))).toBe(false);
+      expect(commands.some((command) => command.includes("models set"))).toBe(false);
     } finally {
       rmSync(rootDir, { recursive: true, force: true });
     }

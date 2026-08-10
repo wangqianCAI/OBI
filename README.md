@@ -49,7 +49,7 @@
 
 ### Windows 一键启动（推荐）
 
-下载或解压完整仓库后，直接双击根目录的 `start-browseros.cmd`，无需预先安装 Node.js、pnpm 或 BrowserOS。启动器会从官方地址下载缺失组件，校验 Node.js 官方 SHA-256 清单和 BrowserOS 的 `Felafax, Inc.` 数字签名，然后继续完成 OpenClaw 初始化、店铺环境创建、Gateway 启动和 Dashboard 打开。首次运行需要联网并下载约 200 MB。
+下载或解压完整仓库后，直接双击根目录的 `start-browseros.cmd`，无需预先安装 Node.js、pnpm 或 BrowserOS。启动器会从官方地址下载缺失组件，校验 Node.js 官方 SHA-256 清单和 BrowserOS 的 `Felafax, Inc.` 数字签名，然后显示遮蔽输入内容的 DeepSeek API key 输入框，将 `deepseek/deepseek-v4-flash` 设为默认模型，再继续完成店铺环境创建、Gateway 启动和 Dashboard 打开。API key 由 OpenClaw 保存到用户认证档案，不会出现在启动命令、日志或仓库配置中。首次运行需要联网并下载约 200 MB。
 
 运行 `start-browseros.cmd --prerequisites-dry-run` 可以只查看依赖检测和计划，不执行安装。以下步骤保留为手动部署和故障排查路径。
 
