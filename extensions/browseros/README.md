@@ -1,10 +1,52 @@
-# BrowserOS OpenClaw Extension
+# BrowserOS OpenClaw Plugin
 
-这是 BrowserOS 的 OpenClaw 插件发布包。把整个目录放到 OpenClaw 的 `extensions/browseros/` 后，OpenClaw 就可以通过 BrowserOS MCP 调用真实浏览器自动化工具。
+## 项目是什么
+
+本目录是“基于 OpenClaw 和 BrowserOS 的电商 Agent 平台”中的 BrowserOS plugin。它把 OpenClaw 的任务规划能力接到 BrowserOS MCP，让 Agent 能操作真实浏览器，并在此基础上提供多店铺环境隔离、店铺确认、工具权限、调用审计和可选的 RouteGraph 页面经验辅助。
+
+它不是 BrowserOS 浏览器源码，也不是独立运行的网页自动化服务。BrowserOS 是外部运行时，由 [BrowserOS 官方项目](https://github.com/browseros-ai/BrowserOS) 提供；本 plugin 负责 OpenClaw 与 BrowserOS 之间的配置、生命周期和安全边界。
+
+完整项目必须从仓库根目录运行。只复制本目录时可以作为 OpenClaw plugin 发布包使用，但不能获得根目录的 Windows 一键启动入口。
+
+## 后续 AI 快速接手
+
+| 关注点                                | 位置或约定                                                                                               |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| OpenClaw plugin 入口                  | `index.ts`、`openclaw.plugin.json`                                                                       |
+| 配置 schema 与工具参数                | `src/config.ts`、`src/browseros-tools.ts`                                                                |
+| MCP 客户端                            | `src/mcp-client.ts`                                                                                      |
+| 环境路由、安全策略、审计与 RouteGraph | `src/runtime.ts`                                                                                         |
+| 多店铺进程和 profile 管理             | `bin/browseros-shop-manager.mjs`、`bin/lib/browseros-shop-manager.mjs`                                   |
+| Windows 前置安装                      | `bin/browseros-windows-prerequisites.ps1`                                                                |
+| Windows OpenClaw/BrowserOS 编排       | `bin/browseros-windows-bootstrap.mjs`、`bin/lib/browseros-windows-bootstrap.mjs`                         |
+| plugin 行为测试                       | `tests/runtime.test.ts`                                                                                  |
+| Windows 启动器与发布资源测试          | `../../test/scripts/browseros-windows-bootstrap.test.ts`、`../../test/scripts/runtime-postbuild.test.ts` |
+
+修改前先遵守仓库根 `AGENTS.md` 和 `extensions/AGENTS.md`。需要保持的边界：
+
+- OpenClaw core 保持 plugin-agnostic；BrowserOS 专属检测、安装、配置、生命周期和策略留在本 plugin。
+- plugin 生产代码只通过公开的 `openclaw/plugin-sdk/*` 边界接入 OpenClaw，不导入 core `src/**` 私有实现。
+- BrowserOS 账号登录由用户在浏览器窗口中完成；代码不得读取、记录或提交账号密码、Cookie、API Key 或真实店铺数据。
+- 多店铺操作必须携带明确环境，写操作继续受店铺确认、allowlist/denylist 和 ACL 约束。
+- RouteGraph 只提供观察和规划辅助；不可用时必须保留纯 BrowserOS 主流程。
+- 不要硬编码本机安装路径。优先使用 CLI 参数、环境变量和管理器检测结果。
+
+关键持久化位置：
+
+- OpenClaw 配置：优先读取 `OPENCLAW_CONFIG_PATH`；否则使用 `OPENCLAW_STATE_DIR/openclaw.json`，默认位于用户的 `.openclaw` 目录。
+- BrowserOS 管理器状态：默认位于 OpenClaw state 目录下的 `browseros-shop-manager/state.json`。
+- 自动下载的 Node.js：位于 `%LOCALAPPDATA%\OpenClaw\browseros-bootstrap\`，只作为一键启动的受管本地运行时。
+- 店铺 profile、下载、上传、日志和端口以管理器 state 为准，不应由其他模块重新推断。
 
 ## Windows 一键启动
 
-下载完整 OpenClaw 仓库后，双击仓库根目录的 `start-browseros.cmd`。首次运行会：
+下载或解压完整仓库后，双击仓库根目录的 `start-browseros.cmd`；也可以在仓库根目录运行：
+
+```powershell
+.\start-browseros.cmd
+```
+
+无需预先安装 Node.js、pnpm 或 BrowserOS。首次运行会：
 
 1. 缺少 Node.js 22.16+ 时，从 Node.js 官方站点下载 Node 22 ZIP 到用户本地目录，并使用官方 `SHASUMS256.txt` 校验文件。
 2. 检测 BrowserOS 浏览器、`browseros_server` 和资源目录；缺失时下载 BrowserOS 官方 Windows 安装器，验证 `Felafax, Inc.` 数字签名后自动安装。
@@ -14,6 +56,20 @@
 6. 安装或修复 OpenClaw Gateway 服务、启动 Gateway 并打开 Dashboard。
 
 首次启动需要联网，Node.js 和 BrowserOS 合计下载约 200 MB。首次创建店铺时会询问店铺 id、登录 URL 和后台首页 URL。登录由 BrowserOS 窗口中的用户完成；启动器不会读取或保存账号密码。后续再次双击会复用已有安装、配置和店铺。
+
+启动成功时会看到 BrowserOS 店铺窗口，并自动打开 OpenClaw Dashboard。启动器可以重复运行：已有依赖、配置和店铺会被复用，OpenClaw 配置仅在内容变化时写入，并在覆盖前创建备份。
+
+检查依赖但不执行下载或安装：
+
+```powershell
+.\start-browseros.cmd --prerequisites-dry-run
+```
+
+查看全部参数：
+
+```powershell
+.\start-browseros.cmd --help
+```
 
 无人值守或指定安装路径时可以从 PowerShell 传参：
 
@@ -258,14 +314,15 @@ BrowserOS 结果。
 在仓库根目录运行：
 
 ```powershell
-node node_modules/typescript/bin/tsc -p extensions/browseros/tsconfig.json --noEmit
-node scripts/check-browseros-manifest-contract.mjs
-node scripts/check-browseros-openclaw-install.mjs .
+pnpm test extensions/browseros
+pnpm test test/scripts/browseros-windows-bootstrap.test.ts test/scripts/runtime-postbuild.test.ts -- --reporter=verbose
+pnpm tsgo:core:test
 ```
 
-在包目录内也可以运行：
+修改 Windows 启动器、发布资源或 package 边界后还要运行：
 
 ```powershell
-npm install
-npm run typecheck
+.\start-browseros.cmd --prerequisites-dry-run
+pnpm build
+git diff --check
 ```
