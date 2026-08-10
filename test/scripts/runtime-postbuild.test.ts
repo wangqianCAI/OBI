@@ -39,7 +39,9 @@ describe("runtime postbuild static assets", () => {
       "dist/extensions/acpx/mcp-command-line.mjs",
       "dist/extensions/acpx/mcp-proxy.mjs",
       "dist/extensions/browseros/bin/browseros-shop-manager.mjs",
+      "dist/extensions/browseros/bin/browseros-windows-bootstrap.mjs",
       "dist/extensions/browseros/bin/lib/browseros-shop-manager.mjs",
+      "dist/extensions/browseros/bin/lib/browseros-windows-bootstrap.mjs",
       "dist/extensions/diffs/assets/viewer-runtime.js",
     ]);
   });

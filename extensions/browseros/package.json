@@ -24,7 +24,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.29.0"
+    "@modelcontextprotocol/sdk": "1.29.0",
+    "json5": "^2.2.3"
   },
   "devDependencies": {
     "typescript": "^5.9.2"
@@ -50,6 +51,14 @@
         {
           "source": "./bin/lib/browseros-shop-manager.mjs",
           "output": "bin/lib/browseros-shop-manager.mjs"
+        },
+        {
+          "source": "./bin/browseros-windows-bootstrap.mjs",
+          "output": "bin/browseros-windows-bootstrap.mjs"
+        },
+        {
+          "source": "./bin/lib/browseros-windows-bootstrap.mjs",
+          "output": "bin/lib/browseros-windows-bootstrap.mjs"
         }
       ]
     }

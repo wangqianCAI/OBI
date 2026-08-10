@@ -2,6 +2,31 @@
 
 这是 BrowserOS 的 OpenClaw 插件发布包。把整个目录放到 OpenClaw 的 `extensions/browseros/` 后，OpenClaw 就可以通过 BrowserOS MCP 调用真实浏览器自动化工具。
 
+## Windows 一键启动
+
+下载完整 OpenClaw 仓库后，双击仓库根目录的 `start-browseros.cmd`。首次运行会：
+
+1. 检查 Node.js 22.16+ 和 pnpm/Corepack；缺少 workspace 依赖时自动安装并最多重试一次。
+2. 在 OpenClaw 尚未配置时启动交互式 onboarding。
+3. 检测 BrowserOS 浏览器、`browseros_server` 和资源目录。
+4. 创建一个受控店铺、更新 OpenClaw 配置并启动 BrowserOS 环境。
+5. 安装或修复 OpenClaw Gateway 服务、启动 Gateway 并打开 Dashboard。
+
+首次创建店铺时会询问店铺 id、登录 URL 和后台首页 URL。登录由 BrowserOS 窗口中的用户完成；启动器不会读取或保存账号密码。后续再次双击会复用已有配置和店铺。
+
+无人值守或指定安装路径时可以从 PowerShell 传参：
+
+```powershell
+.\start-browseros.cmd --shop-id shop-a `
+  --login-url https://seller.example.test/login `
+  --home-url https://seller.example.test/home `
+  --browser-exe C:\BrowserOS\BrowserOS.exe `
+  --server-command C:\BrowserOS\resources\bin\browseros_server.exe `
+  --resources-dir C:\BrowserOS\resources
+```
+
+使用 `--prepare-only` 可以只完成配置和 BrowserOS 环境启动，不启动 Gateway；使用 `--no-open` 可以不自动打开 Dashboard。完整参数运行 `start-browseros.cmd --help` 查看。
+
 ## 包内容
 
 - `openclaw.plugin.json`：插件 manifest、配置 schema、UI hints 和工具 contract。
@@ -12,6 +37,8 @@
 - `src/mcp-client.ts`：streamable HTTP MCP 客户端。
 - `src/runtime.ts`：工具注册、策略校验、环境路由、锁和审计逻辑。
 - `src/types/openclaw-plugin-entry.d.ts`：独立类型检查使用的 OpenClaw SDK 类型 shim。
+- `bin/browseros-windows-bootstrap.mjs`：Windows 一键启动的 Node bootstrap。
+- `bin/browseros-shop-manager.mjs`：BrowserOS 多店铺环境管理 CLI。
 
 ## OpenClaw 配置
 

@@ -424,6 +424,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.29.0
         version: 1.29.0(zod@4.4.3)
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
       openclaw:
         specifier: '>=2026.5.12-beta.1'
         version: 2026.5.12-beta.8

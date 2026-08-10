@@ -18,6 +18,12 @@ extensions/browseros/
 ├── openclaw.plugin.json
 ├── package.json
 ├── tsconfig.json
+├── bin/
+│   ├── browseros-shop-manager.mjs
+│   ├── browseros-windows-bootstrap.mjs
+│   └── lib/
+│       ├── browseros-shop-manager.mjs
+│       └── browseros-windows-bootstrap.mjs
 └── src/
     ├── browseros-tools.ts
     ├── config.ts
@@ -53,12 +59,12 @@ After copying into OpenClaw:
 
 ## Runtime Boundary
 
-The extension owns only the OpenClaw-to-BrowserOS bridge:
+The extension owns the OpenClaw-to-BrowserOS bridge and its controlled local lifecycle:
 
 - OpenClaw plugin loading and `api.registerTool(...)`.
 - BrowserOS MCP streamable HTTP calls.
 - Tool-name allowlist/denylist policy.
 - Strict parsing of `plugins.entries.browseros.config`.
+- BrowserOS shop state, process startup, health checks, and Windows bootstrap orchestration.
 
-It does not own BrowserOS agent startup, BrowserOS source code, or OpenClaw core browser runtime
-behavior.
+It does not own BrowserOS source code, credential storage, or OpenClaw core browser runtime behavior.

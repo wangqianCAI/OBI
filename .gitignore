@@ -44,6 +44,12 @@ apps/shared/OpenClawKit/.build/
 apps/shared/OpenClawKit/Package.resolved
 **/ModuleCache/
 bin/
+!extensions/browseros/bin/
+extensions/browseros/bin/*
+!extensions/browseros/bin/browseros-windows-bootstrap.mjs
+!extensions/browseros/bin/lib/
+extensions/browseros/bin/lib/*
+!extensions/browseros/bin/lib/browseros-windows-bootstrap.mjs
 bin/clawdbot-mac
 bin/docs-list
 apps/macos/.build-local/
