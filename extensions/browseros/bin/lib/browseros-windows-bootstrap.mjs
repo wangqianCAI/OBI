@@ -10,6 +10,7 @@ import JSON5 from "json5";
 import * as defaultManager from "./browseros-shop-manager.mjs";
 
 const REQUIRED_NODE_VERSION = [22, 16, 0];
+const DEEPSEEK_DEFAULT_MODEL_REF = "deepseek/deepseek-v4-flash";
 const INSTALL_CHECK_NAMES = new Set([
   "BrowserOS browser executable",
   "BrowserOS browser runtime dependencies",
@@ -98,6 +99,10 @@ export function parseWindowsBootstrapArgs(args) {
       options.skipDependencyInstall = true;
       continue;
     }
+    if (arg === "--skip-deepseek-setup") {
+      options.skipDeepSeekSetup = true;
+      continue;
+    }
 
     const namedOptions = {
       "--shop-id": "shopId",
@@ -149,6 +154,7 @@ export function formatWindowsBootstrapHelp() {
     "  --prepare-only            Configure and start shops without starting Gateway.",
     "  --no-open                 Do not open the OpenClaw dashboard.",
     "  --skip-deps               Do not install missing workspace dependencies.",
+    "  --skip-deepseek-setup     Do not prompt for a missing DeepSeek V4 API key.",
     "  --skip-prerequisites      Do not auto-install Node.js or BrowserOS (CMD only).",
     "  --prerequisites-dry-run   Show prerequisite actions without installing (CMD only).",
     "  -h, --help                Show this help.",
@@ -379,13 +385,107 @@ function ensureOpenClawConfig(params) {
   runPnpmChecked(
     params.runCommand,
     params.launcher,
-    ["openclaw", "onboard", "--mode", "local"],
+    ["openclaw", "onboard", "--mode", "local", "--auth-choice", "deepseek-api-key"],
     { cwd: params.repoRoot, env: params.env },
     "OpenClaw onboarding",
   );
   if (!existsSync(params.configPath)) {
     throw new Error(`OpenClaw onboarding completed without creating ${params.configPath}`);
   }
+  return true;
+}
+
+function parseJsonCommandOutput(stdout, label) {
+  const trimmed = stdout.trim();
+  const candidateOffsets = [0];
+  for (let index = 0; index < trimmed.length; index += 1) {
+    if (trimmed[index] === "{" && index !== 0) {
+      candidateOffsets.push(index);
+    }
+  }
+
+  for (const offset of candidateOffsets) {
+    try {
+      const payload = JSON5.parse(trimmed.slice(offset));
+      if (payload !== null && typeof payload === "object" && !Array.isArray(payload)) {
+        return payload;
+      }
+    } catch {
+      // A source checkout can emit build-hook output before the CLI JSON payload.
+    }
+  }
+
+  throw new Error(`${label} returned invalid JSON`);
+}
+
+function hasDeepSeekAuthProfile(params) {
+  const result = runPnpm(
+    params.runCommand,
+    params.launcher,
+    ["openclaw", "models", "auth", "list", "--provider", "deepseek", "--json"],
+    { cwd: params.repoRoot, env: params.env, capture: true, timeoutMs: 60_000 },
+  );
+  if (result.status !== 0 || result.error !== undefined) {
+    throw commandFailure("DeepSeek auth profile check", result);
+  }
+  const payload = parseJsonCommandOutput(result.stdout, "DeepSeek auth profile check");
+  if (!Array.isArray(payload.profiles)) {
+    throw new Error("DeepSeek auth profile check returned JSON without a profiles array");
+  }
+  return payload.profiles.some((profile) => profile?.provider === "deepseek");
+}
+
+function readConfiguredPrimaryModel(configPath) {
+  const config = readJsonFile(configPath);
+  const model = config?.agents?.defaults?.model;
+  if (isNonEmptyString(model)) {
+    return model.trim();
+  }
+  return isNonEmptyString(model?.primary) ? model.primary.trim() : undefined;
+}
+
+function ensureDeepSeekDefaultModel(params) {
+  if (readConfiguredPrimaryModel(params.configPath) === DEEPSEEK_DEFAULT_MODEL_REF) {
+    return false;
+  }
+  params.log(`[BrowserOS] Setting the default model to ${DEEPSEEK_DEFAULT_MODEL_REF}...`);
+  runPnpmChecked(
+    params.runCommand,
+    params.launcher,
+    ["openclaw", "models", "set", DEEPSEEK_DEFAULT_MODEL_REF],
+    { cwd: params.repoRoot, env: params.env },
+    "DeepSeek default model setup",
+  );
+  return true;
+}
+
+function ensureDeepSeekAuth(params) {
+  if (params.skipDeepSeekSetup) {
+    params.log("[BrowserOS] DeepSeek API key setup was skipped.");
+    return false;
+  }
+  if (hasDeepSeekAuthProfile(params)) {
+    ensureDeepSeekDefaultModel(params);
+    return false;
+  }
+  params.log("[BrowserOS] DeepSeek V4 is not configured. Enter your API key when prompted.");
+  runPnpmChecked(
+    params.runCommand,
+    params.launcher,
+    [
+      "openclaw",
+      "models",
+      "auth",
+      "login",
+      "--provider",
+      "deepseek",
+      "--method",
+      "api-key",
+      "--set-default",
+    ],
+    { cwd: params.repoRoot, env: params.env },
+    "DeepSeek API key setup",
+  );
   return true;
 }
 
@@ -456,6 +556,15 @@ export async function runBrowserOSWindowsBootstrap(options = {}) {
       runCommand,
       log,
     });
+    const deepSeekAuthConfigured = ensureDeepSeekAuth({
+      configPath,
+      repoRoot,
+      env,
+      launcher,
+      runCommand,
+      log,
+      skipDeepSeekSetup: options.skipDeepSeekSetup === true,
+    });
 
     const installOverrides = getBrowserOSInstallOverrides(options, env, repoRoot, homeDir);
     const doctorReport = manager.doctor(statePath, installOverrides);
@@ -503,6 +612,7 @@ export async function runBrowserOSWindowsBootstrap(options = {}) {
         statePath,
         installedDependencies,
         onboarded,
+        deepSeekAuthConfigured,
         configChanged: configSync.changed,
         shopResults,
       };
@@ -527,6 +637,7 @@ export async function runBrowserOSWindowsBootstrap(options = {}) {
       statePath,
       installedDependencies,
       onboarded,
+      deepSeekAuthConfigured,
       configChanged: configSync.changed,
       shopResults,
     };

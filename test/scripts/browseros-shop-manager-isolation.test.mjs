@@ -99,6 +99,28 @@ test('browseros shop manager derives OAuth callback ports from explicit server p
   }
 });
 
+test('browseros shop manager uses config-only args for current BrowserOS servers', () => {
+  const rootDir = makeTempRoot('browseros-shop-manager-config-only-');
+  const fake = makeFakeServer(rootDir);
+  const statePath = path.join(rootDir, 'manager', 'state.json');
+
+  try {
+    const state = loadManagerState(statePath);
+    const shop = upsertShopEnvironment(state, 'shop-a', {
+      serverCommand: fake.serverCommand,
+      resourcesDir: fake.resourcesDir,
+    });
+
+    const launch = createServerLaunch(shop, {
+      serverHelp: 'Options:\n  --config <path>  Path to sidecar JSON configuration file',
+    });
+
+    assert.deepEqual(launch.args, [`--config=${shop.paths.serverConfigPath}`]);
+  } finally {
+    rmSync(rootDir, { recursive: true, force: true });
+  }
+});
+
 test('browseros shop manager repairs default OAuth callback on non-default server ports', () => {
   const rootDir = makeTempRoot('browseros-shop-manager-repair-oauth-');
   const fake = makeFakeServer(rootDir);

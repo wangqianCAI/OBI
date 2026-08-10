@@ -415,9 +415,18 @@ function getServerCommandHelp(command) {
   }
 }
 
-function getServerCommandCapabilities(command) {
-  const help = getServerCommandHelp(command);
+function supportsServerOption(help, option) {
+  return help.trim().length === 0 || help.includes(option);
+}
+
+function getServerCommandCapabilities(command, helpOverride) {
+  const help = helpOverride ?? getServerCommandHelp(command);
   return {
+    cdpPort: supportsServerOption(help, '--cdp-port'),
+    serverPort: supportsServerOption(help, '--server-port'),
+    extensionPort: supportsServerOption(help, '--extension-port'),
+    resourcesDir: supportsServerOption(help, '--resources-dir'),
+    executionDir: supportsServerOption(help, '--execution-dir'),
     disableOAuth: help.includes('--disable-oauth'),
     disableOpenClawAutoStart: help.includes('--disable-openclaw-auto-start'),
   };
@@ -849,7 +858,7 @@ function writeShopServerConfig(shop) {
   return shop.paths.serverConfigPath;
 }
 
-export function createServerLaunch(shop) {
+export function createServerLaunch(shop, options = {}) {
   const serverCommand = readOptionalString(shop.commands?.serverCommand);
   if (serverCommand === undefined) {
     throw new Error(`BrowserOS server command is not configured for ${shop.envId}`);
@@ -860,14 +869,14 @@ export function createServerLaunch(shop) {
 
   const isolatedServerCommand = prepareIsolatedServerCommand(shop, serverCommand);
   const configPath = writeShopServerConfig(shop);
-  const capabilities = getServerCommandCapabilities(isolatedServerCommand);
+  const capabilities = getServerCommandCapabilities(isolatedServerCommand, options.serverHelp);
   const args = [
     `--config=${configPath}`,
-    `--cdp-port=${shop.ports.cdp}`,
-    `--server-port=${shop.ports.server}`,
-    `--extension-port=${shop.ports.extension}`,
-    `--resources-dir=${shop.paths.resourcesDir}`,
-    `--execution-dir=${shop.paths.executionDir}`,
+    ...(capabilities.cdpPort ? [`--cdp-port=${shop.ports.cdp}`] : []),
+    ...(capabilities.serverPort ? [`--server-port=${shop.ports.server}`] : []),
+    ...(capabilities.extensionPort ? [`--extension-port=${shop.ports.extension}`] : []),
+    ...(capabilities.resourcesDir ? [`--resources-dir=${shop.paths.resourcesDir}`] : []),
+    ...(capabilities.executionDir ? [`--execution-dir=${shop.paths.executionDir}`] : []),
     ...(capabilities.disableOAuth ? ['--disable-oauth'] : []),
     ...(capabilities.disableOpenClawAutoStart ? ['--disable-openclaw-auto-start'] : []),
   ];

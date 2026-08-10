@@ -8376,7 +8376,7 @@ function createBrowserOSOpenClawToolFromContext(
     label: 'BrowserOS',
     name: BROWSEROS_OPENCLAW_TOOL_NAME,
     description:
-      'Control BrowserOS through one compact gateway. Actions: discover, environment, routeGraph, status, native. Use environment mode add to create a local shop environment with auto-allocated BrowserOS ports, disable to turn off a local shop, and delete to remove a local shop record. Use routeGraph status/enable/disable for session-scoped RouteGraph assist. Use discover without toolName for the native tool quick reference, then discover with an exact toolName for that native tool args schema. For shop-affecting tasks: first call { action: "environment", mode: "list" }, show the returned controlled shop list to the user, then after the user confirms one shop call { action: "environment", mode: "confirm", context: { envId: "<chosen-env-id>" } }. Pass the returned shopConfirmationId and exact context.envId to action="native". Never use another envId as a fallback for a slow, unhealthy, or failed target shop. If the selected shop fails, repair or continue that exact envId. Before concluding that an SPA/new-tab flow is impossible, call list_pages/get_active_page and take_snapshot on the candidate page because merchant backends often open creation forms in another tab/page. BrowserOS native parameters belong inside args; environment routing belongs in context.',
+      'Control BrowserOS through one compact gateway. Actions: discover, environment, routeGraph, status, native. An empty call means read-only environment/list only; never use an empty call to add a shop. To add a shop, call { action: "environment", mode: "add", context: { envId: "shop-a" }, homeUrl: "https://...", loginUrl: "https://..." }. The new unique shop id must be context.envId, not args.name. BrowserOS auto-allocates ports. Use environment disable to turn off a local shop and delete to remove a local shop record. Use routeGraph status/enable/disable for session-scoped RouteGraph assist. Use discover without toolName for the native tool quick reference, then discover with an exact toolName for that native tool args schema. For shop-affecting tasks: first call { action: "environment", mode: "list" }, show the returned controlled shop list to the user, then after the user confirms one shop call { action: "environment", mode: "confirm", context: { envId: "<chosen-env-id>" } }. If the list is empty and the user only asked to inspect, tell the user no controlled shops are configured. If the user explicitly asked to create shops, continue with one explicit environment/add call per shop. Do not call BrowserOS native or direct tools until a controlled shop exists. Pass the returned shopConfirmationId and exact context.envId to action="native". Never use another envId as a fallback for a slow, unhealthy, or failed target shop. If the selected shop fails, repair or continue that exact envId. Before concluding that an SPA/new-tab flow is impossible, call list_pages/get_active_page and take_snapshot on the candidate page because merchant backends often open creation forms in another tab/page. BrowserOS native parameters belong inside args; environment routing belongs in context.',
     parameters: browserOSOpenClawGatewayToolParameters as AnyAgentTool['parameters'],
     execute: async (toolCallId, params) => {
       return executeBrowserOSGatewayTool(executionContext, toolCallId, params);
@@ -9057,22 +9057,30 @@ function createEnvironmentListPayload(
     requestedEnvId === undefined
       ? undefined
       : controlledShops.find((shop) => shop.envId === requestedEnvId);
+  const hasControlledShops = controlledShops.length > 0;
 
   return {
     action: 'environment',
     mode: 'list',
-    prompt:
-      requestedShop === undefined
+    controlledShopCount: controlledShops.length,
+    hasControlledShops,
+    prompt: !hasControlledShops
+      ? 'No controlled shops are configured. If the user only asked to inspect, tell them there are no shops. If the user explicitly asked to create shops, continue with one environment mode add call per shop using context.envId and top-level loginUrl/homeUrl. Do not call BrowserOS native or direct tools until a controlled shop exists.'
+      : requestedShop === undefined
         ? 'Ask the user to choose one controlled shop from this list before operating.'
         : `Ask the user to confirm whether the target environment id is "${requestedShop.envId}" before operating.`,
     controlledShops,
-    next: {
-      afterUserConfirms: {
-        action: 'environment',
-        mode: 'confirm',
-        context: { envId: requestedEnvId ?? '<chosen-env-id>' },
-      },
-    },
+    ...(hasControlledShops
+      ? {
+          next: {
+            afterUserConfirms: {
+              action: 'environment',
+              mode: 'confirm',
+              context: { envId: requestedEnvId ?? '<chosen-env-id>' },
+            },
+          },
+        }
+      : {}),
   };
 }
 
@@ -9101,6 +9109,17 @@ function readGatewayEnvId(rawParams: Record<string, unknown>): ParamFailure | st
 
   const envId = normalizeEnvId(selectorParams.envId, BROWSEROS_OPENCLAW_TOOL_NAME);
   return envId === undefined || typeof envId === 'string' ? envId : envId;
+}
+
+function readEnvironmentAddEnvId(
+  rawParams: Record<string, unknown>,
+): ParamFailure | string | undefined {
+  const envId = readGatewayEnvId(rawParams);
+  if (envId !== undefined) {
+    return envId;
+  }
+
+  return normalizeEnvId(rawParams.displayName, BROWSEROS_OPENCLAW_TOOL_NAME);
 }
 
 function createEnvironmentConfigFailure(
@@ -10095,7 +10114,7 @@ function normalizeEnvironmentAddParams(
   args: Record<string, unknown>,
   existingLocalRecord?: BrowserOSLocalEnvironmentRecord,
 ): ParamFailure | BrowserOSEnvironmentAddParams {
-  const envId = readGatewayEnvId(rawParams);
+  const envId = readEnvironmentAddEnvId(rawParams);
   if (isParamFailure(envId)) {
     return envId;
   }
@@ -10215,7 +10234,7 @@ function executeBrowserOSEnvironmentAddTool(
   args: Record<string, unknown>,
 ): TextToolResult<Record<string, unknown>> {
   const existingState = readLocalEnvironmentState(executionContext.options);
-  const requestedEnvId = readGatewayEnvId(rawParams);
+  const requestedEnvId = readEnvironmentAddEnvId(rawParams);
   if (isParamFailure(requestedEnvId)) {
     return failedOpenClawResult(requestedEnvId);
   }
@@ -11033,7 +11052,8 @@ async function executeBrowserOSGatewayTool(
     return failedOpenClawResult(selectorParams);
   }
 
-  const action = getBrowserOSGatewayAction(params);
+  const action =
+    getBrowserOSGatewayAction(params) ?? (Object.keys(params).length === 0 ? 'environment' : undefined);
   if (params.action !== undefined && action === undefined) {
     return createBrowserOSGatewayFailure('browseros.action is not supported', {
       action: params.action,

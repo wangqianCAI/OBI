@@ -51,11 +51,11 @@
 1. 缺少 Node.js 22.16+ 时，从 Node.js 官方站点下载 Node 22 ZIP 到用户本地目录，并使用官方 `SHASUMS256.txt` 校验文件。
 2. 检测 BrowserOS 浏览器、`browseros_server` 和资源目录；缺失时下载 BrowserOS 官方 Windows 安装器，验证 `Felafax, Inc.` 数字签名后自动安装。
 3. 检查 pnpm/Corepack；缺少 workspace 依赖时自动安装并最多重试一次。
-4. 在 OpenClaw 尚未配置时启动交互式 onboarding。
+4. 启动 DeepSeek V4 配置：首次 onboarding 会显示遮蔽输入内容的 API key 输入框；已有 OpenClaw 配置但缺少 DeepSeek 凭据时也会补充提示，并将默认模型设为 `deepseek/deepseek-v4-flash`。
 5. 创建一个受控店铺、更新 OpenClaw 配置并启动 BrowserOS 环境。
 6. 安装或修复 OpenClaw Gateway 服务、启动 Gateway 并打开 Dashboard。
 
-首次启动需要联网，Node.js 和 BrowserOS 合计下载约 200 MB。首次创建店铺时会询问店铺 id、登录 URL 和后台首页 URL。登录由 BrowserOS 窗口中的用户完成；启动器不会读取或保存账号密码。后续再次双击会复用已有安装、配置和店铺。
+首次启动需要联网，Node.js 和 BrowserOS 合计下载约 200 MB。DeepSeek API key 输入内容会被遮蔽，由 OpenClaw 保存到用户目录下的认证档案，不会出现在启动命令、日志或仓库配置中。首次创建店铺时会询问店铺 id、登录 URL 和后台首页 URL。登录由 BrowserOS 窗口中的用户完成；启动器不会读取或保存账号密码。后续再次双击会复用已有安装、DeepSeek 凭据、配置和店铺。
 
 启动成功时会看到 BrowserOS 店铺窗口，并自动打开 OpenClaw Dashboard。启动器可以重复运行：已有依赖、配置和店铺会被复用，OpenClaw 配置仅在内容变化时写入，并在覆盖前创建备份。
 
@@ -82,7 +82,7 @@
   --resources-dir C:\BrowserOS\resources
 ```
 
-使用 `--prepare-only` 可以只完成配置和 BrowserOS 环境启动，不启动 Gateway；使用 `--no-open` 可以不自动打开 Dashboard。`--prerequisites-dry-run` 只显示将执行的依赖安装动作，`--skip-prerequisites` 禁止自动安装。完整参数运行 `start-browseros.cmd --help` 查看。
+使用 `--prepare-only` 可以只完成配置和 BrowserOS 环境启动，不启动 Gateway；使用 `--no-open` 可以不自动打开 Dashboard。`--prerequisites-dry-run` 只显示将执行的依赖安装动作，`--skip-prerequisites` 禁止自动安装，`--skip-deepseek-setup` 跳过 DeepSeek 凭据检查。完整参数运行 `start-browseros.cmd --help` 查看。
 
 ## 包内容
 
