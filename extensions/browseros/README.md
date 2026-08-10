@@ -6,13 +6,14 @@
 
 下载完整 OpenClaw 仓库后，双击仓库根目录的 `start-browseros.cmd`。首次运行会：
 
-1. 检查 Node.js 22.16+ 和 pnpm/Corepack；缺少 workspace 依赖时自动安装并最多重试一次。
-2. 在 OpenClaw 尚未配置时启动交互式 onboarding。
-3. 检测 BrowserOS 浏览器、`browseros_server` 和资源目录。
-4. 创建一个受控店铺、更新 OpenClaw 配置并启动 BrowserOS 环境。
-5. 安装或修复 OpenClaw Gateway 服务、启动 Gateway 并打开 Dashboard。
+1. 缺少 Node.js 22.16+ 时，从 Node.js 官方站点下载 Node 22 ZIP 到用户本地目录，并使用官方 `SHASUMS256.txt` 校验文件。
+2. 检测 BrowserOS 浏览器、`browseros_server` 和资源目录；缺失时下载 BrowserOS 官方 Windows 安装器，验证 `Felafax, Inc.` 数字签名后自动安装。
+3. 检查 pnpm/Corepack；缺少 workspace 依赖时自动安装并最多重试一次。
+4. 在 OpenClaw 尚未配置时启动交互式 onboarding。
+5. 创建一个受控店铺、更新 OpenClaw 配置并启动 BrowserOS 环境。
+6. 安装或修复 OpenClaw Gateway 服务、启动 Gateway 并打开 Dashboard。
 
-首次创建店铺时会询问店铺 id、登录 URL 和后台首页 URL。登录由 BrowserOS 窗口中的用户完成；启动器不会读取或保存账号密码。后续再次双击会复用已有配置和店铺。
+首次启动需要联网，Node.js 和 BrowserOS 合计下载约 200 MB。首次创建店铺时会询问店铺 id、登录 URL 和后台首页 URL。登录由 BrowserOS 窗口中的用户完成；启动器不会读取或保存账号密码。后续再次双击会复用已有安装、配置和店铺。
 
 无人值守或指定安装路径时可以从 PowerShell 传参：
 
@@ -25,7 +26,7 @@
   --resources-dir C:\BrowserOS\resources
 ```
 
-使用 `--prepare-only` 可以只完成配置和 BrowserOS 环境启动，不启动 Gateway；使用 `--no-open` 可以不自动打开 Dashboard。完整参数运行 `start-browseros.cmd --help` 查看。
+使用 `--prepare-only` 可以只完成配置和 BrowserOS 环境启动，不启动 Gateway；使用 `--no-open` 可以不自动打开 Dashboard。`--prerequisites-dry-run` 只显示将执行的依赖安装动作，`--skip-prerequisites` 禁止自动安装。完整参数运行 `start-browseros.cmd --help` 查看。
 
 ## 包内容
 
@@ -38,6 +39,7 @@
 - `src/runtime.ts`：工具注册、策略校验、环境路由、锁和审计逻辑。
 - `src/types/openclaw-plugin-entry.d.ts`：独立类型检查使用的 OpenClaw SDK 类型 shim。
 - `bin/browseros-windows-bootstrap.mjs`：Windows 一键启动的 Node bootstrap。
+- `bin/browseros-windows-prerequisites.ps1`：Node.js 和 BrowserOS 的可信下载、校验及安装入口。
 - `bin/browseros-shop-manager.mjs`：BrowserOS 多店铺环境管理 CLI。
 
 ## OpenClaw 配置

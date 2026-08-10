@@ -57,6 +57,10 @@
           "output": "bin/browseros-windows-bootstrap.mjs"
         },
         {
+          "source": "./bin/browseros-windows-prerequisites.ps1",
+          "output": "bin/browseros-windows-prerequisites.ps1"
+        },
+        {
           "source": "./bin/lib/browseros-windows-bootstrap.mjs",
           "output": "bin/lib/browseros-windows-bootstrap.mjs"
         }

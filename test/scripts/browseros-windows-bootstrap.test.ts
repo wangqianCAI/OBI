@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -56,6 +57,33 @@ describe("BrowserOS Windows bootstrap", () => {
     expect(() => assertSupportedNodeVersion("22.16.0")).not.toThrow();
     expect(() => assertSupportedNodeVersion("24.0.0")).not.toThrow();
   });
+
+  it.runIf(process.platform === "win32")(
+    "reports trusted prerequisite sources without installing",
+    () => {
+      const result = spawnSync(
+        "powershell.exe",
+        [
+          "-NoLogo",
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "extensions/browseros/bin/browseros-windows-prerequisites.ps1",
+          "--prerequisites-dry-run",
+        ],
+        { cwd: path.resolve("."), encoding: "utf8", windowsHide: true },
+      );
+
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain("no downloads or installations will run");
+      expect(result.stdout).toContain("https://nodejs.org/dist/latest-v22.x");
+      expect(result.stdout).toContain(
+        "https://files.browseros.com/download/BrowserOS_installer.exe",
+      );
+      expect(result.stdout).toContain("Authenticode publisher: Felafax, Inc.");
+    },
+  );
 
   it("onboards, creates one shop, patches config, and remains idempotent", async () => {
     const rootDir = mkdtempSync(path.join(tmpdir(), "browseros-windows-bootstrap-"));

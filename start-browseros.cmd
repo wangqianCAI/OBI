@@ -3,16 +3,15 @@ setlocal
 
 cd /d "%~dp0"
 
-where node >nul 2>nul
+where powershell.exe >nul 2>nul
 if errorlevel 1 (
-  echo [BrowserOS] Node.js 22.16 or newer is required.
-  echo [BrowserOS] Install Node.js, then run this file again.
+  echo [BrowserOS] Windows PowerShell 5 or newer is required.
   echo.
   pause
   exit /b 1
 )
 
-node "extensions\browseros\bin\browseros-windows-bootstrap.mjs" %*
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "extensions\browseros\bin\browseros-windows-prerequisites.ps1" %*
 set "BROWSEROS_EXIT_CODE=%ERRORLEVEL%"
 
 if not "%BROWSEROS_EXIT_CODE%"=="0" (

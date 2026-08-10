@@ -47,6 +47,7 @@ bin/
 !extensions/browseros/bin/
 extensions/browseros/bin/*
 !extensions/browseros/bin/browseros-windows-bootstrap.mjs
+!extensions/browseros/bin/browseros-windows-prerequisites.ps1
 !extensions/browseros/bin/lib/
 extensions/browseros/bin/lib/*
 !extensions/browseros/bin/lib/browseros-windows-bootstrap.mjs

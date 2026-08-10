@@ -149,6 +149,8 @@ export function formatWindowsBootstrapHelp() {
     "  --prepare-only            Configure and start shops without starting Gateway.",
     "  --no-open                 Do not open the OpenClaw dashboard.",
     "  --skip-deps               Do not install missing workspace dependencies.",
+    "  --skip-prerequisites      Do not auto-install Node.js or BrowserOS (CMD only).",
+    "  --prerequisites-dry-run   Show prerequisite actions without installing (CMD only).",
     "  -h, --help                Show this help.",
   ].join("\n");
 }

@@ -21,6 +21,7 @@ extensions/browseros/
 ├── bin/
 │   ├── browseros-shop-manager.mjs
 │   ├── browseros-windows-bootstrap.mjs
+│   ├── browseros-windows-prerequisites.ps1
 │   └── lib/
 │       ├── browseros-shop-manager.mjs
 │       └── browseros-windows-bootstrap.mjs
